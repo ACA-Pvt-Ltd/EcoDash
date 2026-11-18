@@ -219,7 +219,12 @@ exports.updateReward = async (req, res) => {
       });
     }
 
-    reward = await Reward.findByIdAndUpdate(req.params.id, req.body, {
+    // Only the reward's own details; vendor, redemption counts and similar aren't editable
+    const EDITABLE = ['title', 'description', 'image', 'type', 'pointsRequired', 'discountPercentage', 'discountAmount',
+      'stockAvailable', 'validFrom', 'validUntil', 'termsAndConditions', 'isActive', 'category'];
+    const updates = Object.fromEntries(EDITABLE.filter((k) => req.body[k] !== undefined).map((k) => [k, req.body[k]]));
+
+    reward = await Reward.findByIdAndUpdate(req.params.id, updates, {
       new: true,
       runValidators: true
     });
@@ -363,10 +368,20 @@ exports.verifyRedemption = async (req, res) => {
       });
     }
 
-    // Mark as used
-    redemption.status = 'used';
-    redemption.usedAt = new Date();
-    await redemption.save();
+    // Mark as used, atomically: two scans of the same code can't both succeed
+    const used = await RewardRedemption.findOneAndUpdate(
+      { _id: redemption._id, status: 'active' },
+      { status: 'used', usedAt: new Date() },
+      { new: true }
+    );
+    if (!used) {
+      return res.status(400).json({
+        success: false,
+        message: 'This code has already been used'
+      });
+    }
+    redemption.status = used.status;
+    redemption.usedAt = used.usedAt;
 
     res.status(200).json({
       success: true,
@@ -540,18 +555,27 @@ exports.getOffers = async (req, res) => {
 // @access  Private (Vendor)
 exports.purchaseWaste = async (req, res) => {
   try {
-    const { offerId, collectorId, wasteType, quantity, pricePerUnit, notes, pickupDate } = req.body;
+    const { offerId, collectorId, wasteType, notes, pickupDate } = req.body;
+    const quantity = Number(req.body.quantity);
+    const pricePerUnit = Number(req.body.pricePerUnit);
 
     // Validate required fields
-    if (!collectorId || !wasteType || !quantity || !pricePerUnit) {
+    if (!collectorId || !wasteType || !req.body.quantity || !req.body.pricePerUnit) {
       return res.status(400).json({
         success: false,
         message: 'Please provide collectorId, wasteType, quantity, and pricePerUnit'
       });
     }
 
-    // Verify collector exists
-    const collector = await Collector.findById(collectorId);
+    if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(pricePerUnit) || pricePerUnit <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Quantity and price must be positive numbers'
+      });
+    }
+
+    // Verify collector exists and can trade
+    const collector = await Collector.findOne({ _id: collectorId, deletedAt: null, isActive: true });
     if (!collector) {
       return res.status(404).json({
         success: false,
@@ -559,11 +583,11 @@ exports.purchaseWaste = async (req, res) => {
       });
     }
 
-    // If offerId provided, verify and reserve the offer
+    // If offerId provided, the purchase must match that offer, then reserve it
     let offer = null;
     if (offerId) {
       offer = await WasteOffer.findById(offerId);
-      
+
       if (!offer || offer.status !== 'available') {
         return res.status(400).json({
           success: false,
@@ -571,13 +595,43 @@ exports.purchaseWaste = async (req, res) => {
         });
       }
 
-      // Reserve the offer so other vendors can't purchase it while pending
-      offer.status = 'reserved';
-      await offer.save();
+      if (String(offer.collector) !== String(collector._id) || offer.wasteType !== wasteType) {
+        return res.status(400).json({
+          success: false,
+          message: "This purchase doesn't match the collector's offer"
+        });
+      }
+
+      if (quantity > offer.quantity.value) {
+        return res.status(400).json({
+          success: false,
+          message: `Only ${offer.quantity.value} kg is on offer`
+        });
+      }
+
+      if (pricePerUnit < offer.minPricePerKg) {
+        return res.status(400).json({
+          success: false,
+          message: `The collector's minimum price is ${offer.minPricePerKg} per kg`
+        });
+      }
+
+      // Reserve atomically so two vendors buying at once can't both get it
+      offer = await WasteOffer.findOneAndUpdate(
+        { _id: offerId, status: 'available' },
+        { status: 'reserved' },
+        { new: true }
+      );
+      if (!offer) {
+        return res.status(400).json({
+          success: false,
+          message: 'Offer not available'
+        });
+      }
     }
 
     // Calculate total amount
-    const totalAmount = quantity * pricePerUnit;
+    const totalAmount = Math.round(quantity * pricePerUnit * 100) / 100;
 
     // Create purchase record as pending — collector must accept before it completes
     const purchase = await WastePurchase.create({

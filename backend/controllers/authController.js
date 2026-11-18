@@ -5,7 +5,8 @@ const Admin = require('../models/Admin');
 const { generateToken } = require('../config/jwt');
 const { generateUserQRCode } = require('../utils/helpers');
 const crypto = require('crypto');
-const { hashResetCode } = require('../models/plugins/passwordReset');
+const { hashResetCode, MAX_FAILED_LOGINS, LOGIN_LOCK_MS } = require('../models/plugins/passwordReset');
+const { normalizeEmail, emailInUse, passwordProblem } = require('../services/accountEmail');
 const { sendPasswordResetEmail } = require('../utils/email');
 const { resolveAdminAccess } = require('../services/adminAccess');
 const { deleteProfilePhoto } = require('../middleware/upload');
@@ -33,7 +34,8 @@ const getModelForRole = (role) => {
 // @access  Public
 exports.register = async (req, res) => {
   try {
-    const { name, email, password, phone, address, role, ...roleSpecificData } = req.body;
+    const { name, password, phone, address, role, ...roleSpecificData } = req.body;
+    const email = normalizeEmail(req.body.email);
 
     if (!role || !['user', 'collector', 'vendor'].includes(role)) {
       return res.status(400).json({
@@ -42,14 +44,17 @@ exports.register = async (req, res) => {
       });
     }
 
-    // Check if email already exists in any collection
-    const [existingUser, existingCollector, existingVendor] = await Promise.all([
-      User.findOne({ email }),
-      Collector.findOne({ email }),
-      Vendor.findOne({ email })
-    ]);
+    if (!email) {
+      return res.status(400).json({ success: false, message: 'Please provide an email' });
+    }
 
-    if (existingUser || existingCollector || existingVendor) {
+    const weakPassword = passwordProblem(password);
+    if (weakPassword) {
+      return res.status(400).json({ success: false, message: weakPassword });
+    }
+
+    // One email per app account, whichever role it was registered as
+    if (await emailInUse(email)) {
       return res.status(400).json({
         success: false,
         message: 'Email already registered'
@@ -95,7 +100,8 @@ exports.register = async (req, res) => {
         acceptedWasteTypes: acceptedWasteTypes || ['Plastic', 'Paper', 'Glass', 'Metal'],
         operatingHours,
         description,
-        location
+        location,
+        isVerified: false // waits for an admin to verify it in the portal
       });
 
       responseData = {
@@ -120,7 +126,8 @@ exports.register = async (req, res) => {
         businessType,
         description,
         website,
-        logo
+        logo,
+        isVerified: false // waits for an admin to verify it in the portal
       });
 
       responseData = {
@@ -157,11 +164,16 @@ exports.register = async (req, res) => {
 // @access  Public
 exports.registerUser = async (req, res) => {
   try {
-    const { name, email, password, phone, address } = req.body;
+    const { name, password, phone, address } = req.body;
+    const email = normalizeEmail(req.body.email);
 
-    // Check if user exists
-    const userExists = await User.findOne({ email });
-    if (userExists) {
+    const weakPassword = passwordProblem(password);
+    if (weakPassword) {
+      return res.status(400).json({ success: false, message: weakPassword });
+    }
+
+    // One email per app account, whichever role it was registered as
+    if (!email || await emailInUse(email)) {
       return res.status(400).json({
         success: false,
         message: 'User already exists with this email'
@@ -211,9 +223,10 @@ exports.registerUser = async (req, res) => {
 // @access  Public
 exports.login = async (req, res) => {
   try {
-    const { email, password, role } = req.body;
+    const { password, role } = req.body;
+    const email = normalizeEmail(req.body.email);
 
-    if (!email || !password || !role) {
+    if (!email || typeof password !== 'string' || !password || !role) {
       return res.status(400).json({
         success: false,
         message: 'Please provide email, password, and role'
@@ -253,13 +266,34 @@ exports.login = async (req, res) => {
       });
     }
 
+    // Per-account lockout on top of the per-IP rate limit, which is weaker on
+    // serverless (each instance counts separately)
+    if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
+      const minutes = Math.ceil((user.lockedUntil.getTime() - Date.now()) / 60000);
+      return res.status(429).json({
+        success: false,
+        message: `Too many failed sign-in attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}, or reset your password.`
+      });
+    }
+
     // Check password
     const isMatch = await user.matchPassword(password);
     if (!isMatch) {
+      const attempts = (user.failedLoginAttempts || 0) + 1;
+      const locked = attempts >= MAX_FAILED_LOGINS;
+      await Model.updateOne({ _id: user._id }, {
+        $set: locked
+          ? { failedLoginAttempts: 0, lockedUntil: new Date(Date.now() + LOGIN_LOCK_MS) }
+          : { failedLoginAttempts: attempts }
+      });
       return res.status(401).json({
         success: false,
         message: 'Invalid credentials'
       });
+    }
+
+    if (user.failedLoginAttempts || user.lockedUntil) {
+      await Model.updateOne({ _id: user._id }, { $set: { failedLoginAttempts: 0 }, $unset: { lockedUntil: '' } });
     }
 
     // Check if account is active
@@ -360,10 +394,11 @@ exports.changePassword = async (req, res) => {
       });
     }
 
-    if (String(newPassword).length < 6) {
+    const weakPassword = passwordProblem(newPassword);
+    if (weakPassword) {
       return res.status(400).json({
         success: false,
-        message: 'Password must be at least 6 characters'
+        message: weakPassword
       });
     }
 
@@ -404,13 +439,18 @@ exports.changePassword = async (req, res) => {
 
     // Set new password
     user.password = newPassword;
+    // Signs out every other session: tokens issued before this are rejected by
+    // protect. Back-dated 1s because JWT iat is whole seconds (see resetPassword).
+    user.passwordChangedAt = new Date(Date.now() - 1000);
     // Skip full-document validation so older profiles with missing required
     // fields can still change it; the only changed field is checked above
     await user.save({ validateBeforeSave: false });
 
+    // A fresh token keeps this device signed in
     res.status(200).json({
       success: true,
-      message: 'Password changed successfully'
+      message: 'Password changed successfully',
+      token: generateToken(user._id, req.userRole)
     });
   } catch (error) {
     res.status(500).json({
@@ -425,7 +465,8 @@ exports.changePassword = async (req, res) => {
 // @access  Public
 exports.forgotPassword = async (req, res) => {
   try {
-    const { email, role } = req.body;
+    const { role } = req.body;
+    const email = normalizeEmail(req.body.email);
 
     if (!email || !role) {
       return res.status(400).json({
@@ -442,7 +483,7 @@ exports.forgotPassword = async (req, res) => {
       });
     }
 
-    const account = await Model.findOne({ email: String(email).toLowerCase().trim() });
+    const account = await Model.findOne({ email });
 
     if (account && account.isActive) {
       const code = account.createPasswordResetCode();
@@ -475,7 +516,8 @@ exports.forgotPassword = async (req, res) => {
 // @access  Public
 exports.resetPassword = async (req, res) => {
   try {
-    const { email, role, code, newPassword } = req.body;
+    const { role, code, newPassword } = req.body;
+    const email = normalizeEmail(req.body.email);
 
     if (!email || !role || !code || !newPassword) {
       return res.status(400).json({
@@ -484,10 +526,11 @@ exports.resetPassword = async (req, res) => {
       });
     }
 
-    if (String(newPassword).length < 6) {
+    const weakPassword = passwordProblem(newPassword);
+    if (weakPassword) {
       return res.status(400).json({
         success: false,
-        message: 'Password must be at least 6 characters'
+        message: weakPassword
       });
     }
 
@@ -505,7 +548,7 @@ exports.resetPassword = async (req, res) => {
       message: 'Invalid or expired code'
     });
 
-    const account = await Model.findOne({ email: String(email).toLowerCase().trim() })
+    const account = await Model.findOne({ email })
       .select('+resetPasswordCode');
 
     if (
@@ -532,6 +575,9 @@ exports.resetPassword = async (req, res) => {
     // reset would otherwise have iat < passwordChangedAt and be rejected by protect
     account.passwordChangedAt = new Date(Date.now() - 1000);
     account.clearPasswordReset();
+    // A reset also lifts a sign-in lockout
+    account.failedLoginAttempts = 0;
+    account.lockedUntil = undefined;
     // Skip full-document validation so accounts with incomplete legacy profiles
     // can still reset; the only changed field (password) is checked above
     await account.save({ validateBeforeSave: false });

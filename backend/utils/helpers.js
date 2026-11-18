@@ -1,5 +1,6 @@
 const QRCode = require('qrcode');
 const crypto = require('crypto');
+const { DEFAULT_POINTS_PER_KG } = require('../config/rateDefaults');
 
 // Generate QR Code for user
 exports.generateUserQRCode = async (userId) => {
@@ -36,21 +37,15 @@ exports.generateRedemptionQRCode = async (redemptionData) => {
   }
 };
 
-// Calculate points based on waste quantity and type
-exports.calculatePoints = (wasteType, quantity) => {
-  const pointsPerKg = {
-    'E-waste': 50,
-    'Plastic': 10,
-    'Polythene': 10,
-    'Glass': 5,
-    'Paper': 5,
-    'Metal': 20,
-    'Organic': 3
-  };
-
-  const basePoints = pointsPerKg[wasteType] || 5;
+// Calculate points based on waste quantity and type (rates from services/rewardRates)
+exports.calculatePoints = (wasteType, quantity, pointsPerKg = DEFAULT_POINTS_PER_KG) => {
+  const basePoints = pointsPerKg[wasteType] ?? 5;
   return Math.floor(basePoints * quantity);
 };
+
+// Cash for a drop-off, in LKR rounded to cents (rates from services/rewardRates)
+exports.calculateCash = (wasteType, quantity, cashPerKg) =>
+  Math.round((cashPerKg[wasteType] ?? 0) * quantity * 100) / 100;
 
 // Check if user has earned a badge
 exports.checkBadgeEligibility = async (user, badges) => {

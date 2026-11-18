@@ -3,6 +3,7 @@ const ChatMessage = require('../models/ChatMessage');
 const User = require('../models/User');
 const Collector = require('../models/Collector');
 const Vendor = require('../models/Vendor');
+const { isRoomParticipant } = require('../services/chatAccess');
 
 async function resolveUser(id, role) {
   switch (role) {
@@ -34,13 +35,15 @@ module.exports = (io) => {
   });
 
   io.on('connection', (socket) => {
-    console.log(`🔌 Socket connected: ${socket.userName} (${socket.userRole})`);
 
     // Join a chat room
-    socket.on('join_room', ({ roomId }) => {
-      if (!roomId) return;
+    socket.on('join_room', async ({ roomId } = {}) => {
+      // Only the two accounts in the deal may listen to or post in its room
+      if (!(await isRoomParticipant(roomId, socket.userId))) {
+        socket.emit('message_error', { message: 'Not authorized to join this chat' });
+        return;
+      }
       socket.join(roomId);
-      console.log(`💬 ${socket.userName} joined room ${roomId}`);
     });
 
     // Leave a chat room
@@ -50,8 +53,12 @@ module.exports = (io) => {
     });
 
     // Send a message
-    socket.on('send_message', async ({ roomId, text }) => {
-      if (!roomId || !text?.trim()) return;
+    socket.on('send_message', async ({ roomId, text } = {}) => {
+      if (!roomId || typeof text !== 'string' || !text.trim()) return;
+      if (!socket.rooms.has(roomId)) {
+        socket.emit('message_error', { message: 'Join the chat before sending messages' });
+        return;
+      }
 
       try {
         const msg = await ChatMessage.create({
@@ -78,7 +85,6 @@ module.exports = (io) => {
     });
 
     socket.on('disconnect', () => {
-      console.log(`🔌 Socket disconnected: ${socket.userName}`);
     });
   });
 };

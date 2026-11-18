@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const Collector = require('../models/Collector');
+const Vendor = require('../models/Vendor');
 const WasteTransaction = require('../models/WasteTransaction');
 const Reward = require('../models/Reward');
 const RewardRedemption = require('../models/RewardRedemption');
@@ -93,9 +94,6 @@ exports.getDashboard = async (req, res) => {
 // @access  Private (User)
 exports.getNearbyCollectors = async (req, res) => {
   try {
-    console.log('🗺️ getNearbyCollectors controller called');
-    console.log('🗺️ Query params:', req.query);
-
     const { wasteType } = req.query;
 
     // Return all active & verified collectors — no location filter
@@ -109,12 +107,8 @@ exports.getNearbyCollectors = async (req, res) => {
       query.acceptedWasteTypes = wasteType;
     }
 
-    console.log('🗺️ Fetching all collectors from database...');
-
     const collectors = await Collector.find(query).select('-password').sort('name');
 
-    console.log('🗺️ Collectors found:', collectors.length);
-    console.log('🗺️ Sending response...');
 
     res.status(200).json({
       success: true,
@@ -212,16 +206,29 @@ exports.redeemReward = async (req, res) => {
       });
     }
 
-    // Check stock
-    if (reward.stockAvailable !== null && reward.stockAvailable <= 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Reward is out of stock'
-      });
-    }
+    const cost = reward.pointsRequired;
+    const limitedStock = reward.stockAvailable !== null;
 
-    // Check if user has enough points
-    if (req.user.points < reward.pointsRequired) {
+    // Take one unit of stock and then the points, each as a conditional atomic
+    // update, so two redemptions at once can't overdraw either of them
+    if (limitedStock) {
+      const taken = await Reward.updateOne({ _id: reward._id, stockAvailable: { $gt: 0 } }, { $inc: { stockAvailable: -1 } });
+      if (!taken.modifiedCount) {
+        return res.status(400).json({
+          success: false,
+          message: 'Reward is out of stock'
+        });
+      }
+    }
+    const returnStock = () => (limitedStock ? Reward.updateOne({ _id: reward._id }, { $inc: { stockAvailable: 1 } }) : null);
+
+    const payer = await User.findOneAndUpdate(
+      { _id: req.user._id, points: { $gte: cost } },
+      { $inc: { points: -cost } },
+      { new: true }
+    );
+    if (!payer) {
+      await returnStock();
       return res.status(400).json({
         success: false,
         message: 'Insufficient points'
@@ -229,49 +236,43 @@ exports.redeemReward = async (req, res) => {
     }
 
     // Generate redemption code and QR
-    const redemptionCode = generateRedemptionCode();
-    const expiresAt = new Date(reward.validUntil);
-    
-    const redemptionData = {
-      code: redemptionCode,
-      userId: req.user._id,
-      rewardId: reward._id,
-      vendorId: reward.vendor._id
-    };
+    let redemption;
+    try {
+      const redemptionCode = generateRedemptionCode();
+      const redemptionData = {
+        code: redemptionCode,
+        userId: req.user._id,
+        rewardId: reward._id,
+        vendorId: reward.vendor._id
+      };
+      const qrCode = await generateRedemptionQRCode(redemptionData);
 
-    const qrCode = await generateRedemptionQRCode(redemptionData);
-
-    // Create redemption record
-    const redemption = await RewardRedemption.create({
-      user: req.user._id,
-      reward: reward._id,
-      vendor: reward.vendor._id,
-      pointsUsed: reward.pointsRequired,
-      redemptionCode,
-      qrCode,
-      expiresAt
-    });
-
-    // Deduct points from user
-    req.user.points -= reward.pointsRequired;
-    await req.user.save();
-
-    // Update reward stats
-    reward.redeemed += 1;
-    if (reward.stockAvailable !== null) {
-      reward.stockAvailable -= 1;
+      redemption = await RewardRedemption.create({
+        user: req.user._id,
+        reward: reward._id,
+        vendor: reward.vendor._id,
+        pointsUsed: cost,
+        redemptionCode,
+        qrCode,
+        expiresAt: new Date(reward.validUntil)
+      });
+    } catch (createError) {
+      // Give back what was taken if the code couldn't be issued
+      await Promise.all([User.updateOne({ _id: req.user._id }, { $inc: { points: cost } }), returnStock()]);
+      throw createError;
     }
-    await reward.save();
 
-    // Update vendor stats
-    reward.vendor.totalRedemptions += 1;
-    await reward.vendor.save();
+    // Update reward and vendor stats
+    await Promise.all([
+      Reward.updateOne({ _id: reward._id }, { $inc: { redeemed: 1 } }),
+      Vendor.updateOne({ _id: reward.vendor._id }, { $inc: { totalRedemptions: 1 } }),
+    ]);
 
     res.status(201).json({
       success: true,
       data: {
         redemption,
-        remainingPoints: req.user.points
+        remainingPoints: payer.points
       }
     });
   } catch (error) {

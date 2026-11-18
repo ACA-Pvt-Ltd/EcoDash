@@ -8,7 +8,16 @@ const WastePurchase = require('../models/WastePurchase');
 const UserWasteOffer = require('../models/UserWasteOffer');
 const CollectorPurchaseRequest = require('../models/CollectorPurchaseRequest');
 const Badge = require('../models/Badge');
-const { calculatePoints, checkBadgeEligibility } = require('../utils/helpers');
+const { calculatePoints, calculateCash, checkBadgeEligibility } = require('../utils/helpers');
+const { getRewardRates } = require('../services/rewardRates');
+
+// Largest single drop-off a collector can record; guards against typos and abuse
+const MAX_DROPOFF_KG = 1000;
+
+// "alice@gmail.com" → "a***@gmail.com", "0771234567" → "07*****567": enough to
+// confirm who is at the counter without handing out full contact details
+const maskEmail = (email = '') => email.replace(/^(.)[^@]*(@.*)$/, (m, first, domain) => `${first}***${domain}`);
+const maskPhone = (phone = '') => (phone.length > 5 ? `${phone.slice(0, 2)}${'*'.repeat(phone.length - 5)}${phone.slice(-3)}` : phone);
 const { refreshPerformanceSafely } = require('../utils/collectorPerformance');
 
 // @desc    Get collector dashboard
@@ -86,13 +95,22 @@ exports.getDashboard = async (req, res) => {
 // @access  Private (Collector)
 exports.verifyDropoff = async (req, res) => {
   try {
-    const { userId, wasteType, quantity, unit, qrCodeScanned, notes, rewardType, cashAmount } = req.body;
+    // Any cashAmount in the body is ignored: cash is worked out here from the configured rates
+    const { userId, wasteType, unit, qrCodeScanned, notes, rewardType } = req.body;
+    const quantity = Number(req.body.quantity);
 
     // Validate inputs
-    if (!userId || !wasteType || !quantity) {
+    if (!userId || !wasteType || !req.body.quantity) {
       return res.status(400).json({
         success: false,
         message: 'Please provide userId, wasteType, and quantity'
+      });
+    }
+
+    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > MAX_DROPOFF_KG) {
+      return res.status(400).json({
+        success: false,
+        message: `Quantity must be more than 0 and at most ${MAX_DROPOFF_KG} kg`
       });
     }
 
@@ -113,8 +131,8 @@ exports.verifyDropoff = async (req, res) => {
       });
     }
 
-    // Find user
-    const user = await User.findById(userId);
+    // Find user (closed and deactivated accounts can't receive rewards)
+    const user = await User.findOne({ _id: userId, deletedAt: null, isActive: true });
     if (!user) {
       return res.status(404).json({
         success: false,
@@ -122,9 +140,10 @@ exports.verifyDropoff = async (req, res) => {
       });
     }
 
-    // Calculate points (even for cash, we calculate for display)
-    const pointsEarned = calculatePoints(wasteType, quantity);
-    const finalCashAmount = selectedRewardType === 'cash' ? (cashAmount || 0) : 0;
+    // Rates come from the admin's configuration, never from the app
+    const { pointsPerKg, cashPerKg } = await getRewardRates();
+    const pointsEarned = calculatePoints(wasteType, quantity, pointsPerKg);
+    const finalCashAmount = selectedRewardType === 'cash' ? calculateCash(wasteType, quantity, cashPerKg) : 0;
 
     // Create waste transaction
     const transaction = await WasteTransaction.create({
@@ -521,16 +540,20 @@ exports.getUserByQR = async (req, res) => {
       // QR code is plain user ID or QR string
     }
 
-    // Look up user by _id first (most common case)
-    let user = await User.findById(userId).select(
-      'name email phone points totalWasteDisposed badges createdAt'
-    );
+    // Look up user by _id first (most common case); closed or deactivated accounts don't count
+    const FIELDS = 'name email phone points totalWasteDisposed badges createdAt';
+    const active = { deletedAt: null, isActive: true };
+    let user = /^[a-f\d]{24}$/i.test(String(userId))
+      ? await User.findOne({ _id: userId, ...active }).select(FIELDS).lean()
+      : null;
 
     // If not found by _id, try by qrCode field
-    if (!user) {
-      user = await User.findOne({ qrCode: qrCode }).select(
-        'name email phone points totalWasteDisposed badges createdAt'
-      );
+    if (!user && typeof qrCode === 'string') {
+      user = await User.findOne({ qrCode, ...active }).select(FIELDS).lean();
+    }
+    if (user) {
+      user.email = maskEmail(user.email);
+      user.phone = maskPhone(user.phone);
     }
 
     if (!user) {
@@ -662,9 +685,21 @@ exports.updateOffer = async (req, res) => {
       });
     }
 
-    const updatedOffer = await WasteOffer.findByIdAndUpdate(
-      req.params.id,
-      req.body,
+    // Once a vendor has reserved or bought it, the offer is part of that deal
+    if (offer.status !== 'available') {
+      return res.status(400).json({
+        success: false,
+        message: `This offer is ${offer.status} and can no longer be edited`
+      });
+    }
+
+    // Only the listing details; owner, status and media aren't editable here
+    const EDITABLE = ['wasteType', 'quantity', 'minPricePerKg', 'description', 'expiresAt'];
+    const updates = Object.fromEntries(EDITABLE.filter((k) => req.body[k] !== undefined).map((k) => [k, req.body[k]]));
+
+    const updatedOffer = await WasteOffer.findOneAndUpdate(
+      { _id: req.params.id, collector: req.user._id, status: 'available' },
+      updates,
       { new: true, runValidators: true }
     );
 
@@ -1012,50 +1047,41 @@ exports.createUserPurchaseRequest = async (req, res) => {
       });
     }
 
-    // Check if offer exists and is available
-    const offer = await UserWasteOffer.findById(offerId);
+    const price = Number(offeredPrice);
+    if (!Number.isFinite(price) || price < 0) {
+      return res.status(400).json({ success: false, message: 'Please provide a valid offered price' });
+    }
+
+    // Claim the offer atomically: two collectors bidding at once can't both get it
+    const offer = await UserWasteOffer.findOneAndUpdate(
+      { _id: offerId, status: 'available' },
+      { status: 'pending' },
+      { new: true }
+    );
     if (!offer) {
-      return res.status(404).json({
+      const exists = await UserWasteOffer.exists({ _id: offerId });
+      return res.status(exists ? 400 : 404).json({
         success: false,
-        message: 'Waste offer not found'
+        message: exists ? 'This offer is no longer available' : 'Waste offer not found'
       });
     }
 
-    if (offer.status !== 'available') {
-      return res.status(400).json({
-        success: false,
-        message: 'This offer is no longer available'
+    // Create purchase request; give the offer back if that fails
+    let purchaseRequest;
+    try {
+      purchaseRequest = await CollectorPurchaseRequest.create({
+        userOffer: offerId,
+        collector: req.user._id,
+        user: offer.user,
+        offeredPrice: price,
+        proposedPrice: price, // Same as offeredPrice initially
+        message,
+        proposedPickupTime: new Date(proposedPickupTime)
       });
+    } catch (createError) {
+      await UserWasteOffer.updateOne({ _id: offerId, status: 'pending' }, { status: 'available' });
+      throw createError;
     }
-
-    // Check if collector already has a pending request for this offer
-    const existingRequest = await CollectorPurchaseRequest.findOne({
-      userOffer: offerId,
-      collector: req.user._id,
-      status: 'pending'
-    });
-
-    if (existingRequest) {
-      return res.status(400).json({
-        success: false,
-        message: 'You already have a pending request for this offer'
-      });
-    }
-
-    // Create purchase request
-    const purchaseRequest = await CollectorPurchaseRequest.create({
-      userOffer: offerId,
-      collector: req.user._id,
-      user: offer.user,
-      offeredPrice: parseFloat(offeredPrice),
-      proposedPrice: parseFloat(offeredPrice), // Same as offeredPrice initially
-      message,
-      proposedPickupTime: new Date(proposedPickupTime)
-    });
-
-    // Update offer status to pending
-    offer.status = 'pending';
-    await offer.save();
 
     // Populate the request before sending response
     const populatedRequest = await CollectorPurchaseRequest.findById(purchaseRequest._id)
@@ -1111,16 +1137,21 @@ exports.completeUserWastePickup = async (req, res) => {
     const { requestId } = req.params;
     const { paymentAmount } = req.body; // Amount collector pays to user
 
-    console.log('Complete pickup request:', { requestId, paymentAmount });
+    if (paymentAmount !== undefined && paymentAmount !== null && paymentAmount !== '') {
+      const amount = Number(paymentAmount);
+      if (!Number.isFinite(amount) || amount < 0) {
+        return res.status(400).json({ success: false, message: 'Please provide a valid payment amount' });
+      }
+    }
 
-    const purchaseRequest = await CollectorPurchaseRequest.findOne({
-      _id: requestId,
-      collector: req.user._id,
-      status: 'accepted'
-    }).populate('userOffer');
+    // Claim the request atomically, so a double tap or retry can't pay the user twice
+    const purchaseRequest = await CollectorPurchaseRequest.findOneAndUpdate(
+      { _id: requestId, collector: req.user._id, status: 'accepted' },
+      { status: 'completed', completedAt: new Date() },
+      { new: true }
+    ).populate('userOffer');
 
     if (!purchaseRequest) {
-      console.log('Purchase request not found or not accepted');
       return res.status(404).json({
         success: false,
         message: 'Purchase request not found or not in accepted status'
@@ -1128,43 +1159,22 @@ exports.completeUserWastePickup = async (req, res) => {
     }
 
     const offer = purchaseRequest.userOffer;
-    const finalPayment = paymentAmount || purchaseRequest.proposedPrice || purchaseRequest.offeredPrice;
+    const finalPayment = Number(paymentAmount) || purchaseRequest.proposedPrice || purchaseRequest.offeredPrice;
 
-    console.log('Processing completion:', {
-      offerId: offer._id,
-      finalPayment,
-      wasteType: offer.wasteType,
-      quantity: offer.quantity
-    });
-
-    // Update request status to completed
-    purchaseRequest.status = 'completed';
-    purchaseRequest.completedAt = new Date();
     purchaseRequest.finalPayment = finalPayment;
     await purchaseRequest.save();
 
     // Update the user offer status to sold
     offer.status = 'sold';
     await offer.save();
-    console.log('Offer status updated to sold');
 
-    // Pay the user (cash earned)
+    // Pay the user (cash earned), as one atomic increment
     const User = require('../models/User');
-    const user = await User.findById(offer.user);
-    if (user) {
-      const pointsEarned = Math.floor(offer.quantity.value * 10);
-      user.cashEarned = (user.cashEarned || 0) + finalPayment;
-      user.totalWasteDisposed = (user.totalWasteDisposed || 0) + offer.quantity.value;
-      user.points = (user.points || 0) + pointsEarned;
-      
-      await user.save();
-      console.log('User updated:', {
-        userId: user._id,
-        cashEarned: user.cashEarned,
-        points: user.points,
-        pointsEarned
-      });
-    }
+    const pointsEarned = Math.floor(offer.quantity.value * 10);
+    await User.updateOne(
+      { _id: offer.user },
+      { $inc: { cashEarned: finalPayment, totalWasteDisposed: offer.quantity.value, points: pointsEarned } }
+    );
 
     // Update collector's inventory
     const Collector = require('../models/Collector');
@@ -1205,12 +1215,6 @@ exports.completeUserWastePickup = async (req, res) => {
 
     await refreshPerformanceSafely(collector._id);
 
-    console.log('Collector inventory updated:', {
-      collectorId: collector._id,
-      inventoryKey,
-      addedQuantity: offer.quantity.value,
-      newTotal: collector.inventory[inventoryKey]
-    });
 
     const populatedRequest = await CollectorPurchaseRequest.findById(purchaseRequest._id)
       .populate('userOffer')

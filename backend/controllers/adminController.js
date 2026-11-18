@@ -14,10 +14,19 @@ const { generateToken } = require('../config/jwt');
 const { sendWelcomeEmail } = require('../utils/email');
 const { notifyStatusChange } = require('../services/accountNotifications');
 const { DEFAULT_FAQ_ITEMS, DEFAULT_SUPPORT_CONTACT } = require('../config/contentDefaults');
+const { DEFAULT_POINTS_PER_KG, DEFAULT_CASH_PER_KG } = require('../config/rateDefaults');
 const { CONTENT_CONFIG_KEYS } = require('../config/adminPermissions');
 const { can } = require('../services/adminAccess');
 const { deleteAccount } = require('../services/accountDeletion');
 const { listTransactions } = require('../services/adminTransactions');
+const { normalizeEmail, emailInUse, passwordProblem } = require('../services/accountEmail');
+
+// Fields an admin may change on a collector / vendor. Anything else in the body
+// (password, role, deletedAt, ratings, totals, …) is ignored: findByIdAndUpdate
+// would store a password unhashed, since it skips the model's save hook.
+const COLLECTOR_EDITABLE = ['name', 'phone', 'address', 'location', 'operatingHours', 'acceptedWasteTypes', 'description', 'isActive', 'isVerified'];
+const VENDOR_EDITABLE = ['name', 'phone', 'address', 'location', 'businessType', 'description', 'website', 'isActive', 'isVerified'];
+const pick = (body, keys) => Object.fromEntries(keys.filter((k) => body[k] !== undefined).map((k) => [k, body[k]]));
 
 // Edit routes only need '<x>.edit', but switching isActive through them also
 // needs '<x>.deactivate'. Sends the 403 and returns true when the change is denied.
@@ -287,7 +296,6 @@ exports.createCollector = async (req, res) => {
   try {
     const {
       name,
-      email,
       password,
       phone,
       address,
@@ -296,12 +304,17 @@ exports.createCollector = async (req, res) => {
       acceptedWasteTypes,
       description
     } = req.body;
+    const email = normalizeEmail(req.body.email);
 
-    const collectorExists = await Collector.findOne({ email });
-    if (collectorExists) {
+    const weakPassword = passwordProblem(password);
+    if (weakPassword) {
+      return res.status(400).json({ success: false, message: weakPassword });
+    }
+
+    if (!email || await emailInUse(email)) {
       return res.status(400).json({
         success: false,
-        message: 'Collector already exists with this email'
+        message: 'An account already exists with this email'
       });
     }
 
@@ -382,7 +395,9 @@ exports.getCollectors = async (req, res) => {
 exports.updateCollector = async (req, res) => {
   try {
     // `reason` only goes into the status email; it is never stored
-    const { reason, ...updates } = req.body;
+    const { reason } = req.body;
+    const updates = pick(req.body, COLLECTOR_EDITABLE);
+    if (updates.isVerified === true) updates.verifiedBy = req.user._id; // who approved it
 
     const existing = await Collector.findById(req.params.id).select('isActive');
     if (!existing) {
@@ -428,7 +443,6 @@ exports.createVendor = async (req, res) => {
   try {
     const {
       name,
-      email,
       password,
       phone,
       description,
@@ -437,12 +451,17 @@ exports.createVendor = async (req, res) => {
       website,
       location
     } = req.body;
+    const email = normalizeEmail(req.body.email);
 
-    const vendorExists = await Vendor.findOne({ email });
-    if (vendorExists) {
+    const weakPassword = passwordProblem(password);
+    if (weakPassword) {
+      return res.status(400).json({ success: false, message: weakPassword });
+    }
+
+    if (!email || await emailInUse(email)) {
       return res.status(400).json({
         success: false,
-        message: 'Vendor already exists with this email'
+        message: 'An account already exists with this email'
       });
     }
 
@@ -523,7 +542,9 @@ exports.getVendors = async (req, res) => {
 exports.updateVendor = async (req, res) => {
   try {
     // `reason` only goes into the status email; it is never stored
-    const { reason, ...updates } = req.body;
+    const { reason } = req.body;
+    const updates = pick(req.body, VENDOR_EDITABLE);
+    if (updates.isVerified === true) updates.verifiedBy = req.user._id; // who approved it
 
     const existing = await Vendor.findById(req.params.id).select('isActive');
     if (!existing) {
@@ -606,9 +627,11 @@ exports.getChallenges = async (req, res) => {
 // @access  Private (Admin)
 exports.updateChallenge = async (req, res) => {
   try {
+    // Participants and their progress aren't editable from here
+    const updates = pick(req.body, ['title', 'description', 'icon', 'type', 'goal', 'reward', 'startDate', 'endDate', 'isActive']);
     const challenge = await Challenge.findByIdAndUpdate(
       req.params.id,
-      req.body,
+      updates,
       { new: true, runValidators: true }
     );
 
@@ -793,29 +816,13 @@ const DEFAULT_CONFIGS = [
   },
   {
     key: 'points_per_kg',
-    value: {
-      'E-waste': 50,
-      'Plastic': 10,
-      'Polythene': 10,
-      'Glass': 5,
-      'Paper': 5,
-      'Metal': 20,
-      'Organic': 3
-    },
+    value: { ...DEFAULT_POINTS_PER_KG },
     description: 'Points awarded per kg for each waste type',
     category: 'rewards'
   },
   {
     key: 'cash_per_kg',
-    value: {
-      'E-waste': 25,
-      'Plastic': 5,
-      'Polythene': 5,
-      'Glass': 2,
-      'Paper': 2,
-      'Metal': 10,
-      'Organic': 1
-    },
+    value: { ...DEFAULT_CASH_PER_KG },
     description: 'Cash (LKR) awarded per kg for each waste type',
     category: 'rewards'
   },
