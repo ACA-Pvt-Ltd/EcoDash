@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { API_URL } from '@/lib/api';
 import { GlassBackdrop } from '@/components/glass-backdrop';
 import { ThemeToggle } from '@/lib/theme';
 import { Leaf, Mail, Lock, KeyRound, AlertCircle, CheckCircle2, ArrowLeft } from 'lucide-react';
@@ -24,7 +23,7 @@ export default function ForgotPasswordPage() {
   const [notice,          setNotice]          = useState('');
 
   async function post(path: string, body: Record<string, string>) {
-    const res = await fetch(`${API_URL}/auth/${path}`, {
+    const res = await fetch(`/api/backend/auth/${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...body, role: 'admin' }),

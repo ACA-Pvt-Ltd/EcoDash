@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { API_URL } from '@/lib/api';
 import { GlassBackdrop } from '@/components/glass-backdrop';
 import { ThemeToggle } from '@/lib/theme';
 import { Leaf, Mail, Lock, AlertCircle } from 'lucide-react';
@@ -20,16 +19,14 @@ export default function LoginPage() {
     setLoading(true);
     setError('');
     try {
-      const res  = await fetch(`${API_URL}/auth/login`, {
+      // The portal's server sets an HttpOnly session cookie; no token reaches this page
+      const res  = await fetch('/api/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, role: 'admin' }),
+        body: JSON.stringify({ email, password }),
       });
       const data = await res.json();
-      if (!data.success || !data.token) { setError(data.message || 'Invalid credentials.'); return; }
-      document.cookie = `ecodash_admin_token=${data.token}; path=/; max-age=86400`;
-      localStorage.setItem('ecodash_admin_token', data.token);
-      if (data.user?.name) localStorage.setItem('ecodash_admin_name', data.user.name);
+      if (!data.success) { setError(data.message || 'Invalid credentials.'); return; }
       router.replace('/dashboard');
     } catch {
       setError('Unable to connect to the server.');

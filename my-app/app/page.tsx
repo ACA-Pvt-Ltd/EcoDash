@@ -6,13 +6,10 @@ import { useRouter } from 'next/navigation';
 export default function Home() {
   const router = useRouter();
 
+  // The session cookie is HttpOnly, so this page can't see it; the middleware
+  // sends /dashboard back to /login when there's no valid session
   useEffect(() => {
-    const match = document.cookie.match(/ecodash_admin_token=([^;]+)/);
-    if (match) {
-      router.replace('/dashboard');
-    } else {
-      router.replace('/login');
-    }
+    router.replace('/dashboard');
   }, [router]);
 
   return (

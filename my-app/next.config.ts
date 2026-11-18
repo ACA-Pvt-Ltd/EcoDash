@@ -1,17 +1,7 @@
 import type { NextConfig } from "next";
 
-const BACKEND_API =
-  process.env.NEXT_PUBLIC_BACKEND_URL || "https://eco-dash-tawny.vercel.app/api";
-
-const nextConfig: NextConfig = {
-  async rewrites() {
-    return [
-      {
-        source: "/api/:path*",
-        destination: `${BACKEND_API}/:path*`,
-      },
-    ];
-  },
-};
+// Backend calls go through app/api/backend/[...path] (which adds the admin's
+// token from the HttpOnly session cookie); see lib/server/session.ts for the URL.
+const nextConfig: NextConfig = {};
 
 export default nextConfig;
