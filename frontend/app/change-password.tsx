@@ -18,11 +18,11 @@ import { useAuth } from '@/context/AuthContext';
 import api from '@/services/api';
 import { COLORS, ENDPOINTS } from '@/constants/config';
 
-const MIN_LENGTH = 6;
+const MIN_LENGTH = 8;
 
 /** Change password for any signed-in role, reached from Profile → Change Password. */
 export default function ChangePasswordScreen() {
-  const { user, logout } = useAuth();
+  const { user, logout, updateToken } = useAuth();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -50,7 +50,9 @@ export default function ChangePasswordScreen() {
     submittingRef.current = true;
     setLoading(true);
     try {
-      await api.put(ENDPOINTS.CHANGE_PASSWORD, { currentPassword: current, newPassword: next });
+      const res: any = await api.put(ENDPOINTS.CHANGE_PASSWORD, { currentPassword: current, newPassword: next });
+      // Changing the password signs out every other session; this device gets a fresh token
+      if (res?.token) await updateToken(res.token);
       Alert.alert('Password changed', 'Use your new password next time you sign in.', [
         { text: 'OK', onPress: () => router.back() },
       ]);

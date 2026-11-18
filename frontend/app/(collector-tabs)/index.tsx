@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useRouter, Redirect } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
+import PendingApprovalBanner from '@/components/PendingApprovalBanner';
 import { ProfileAvatar } from '@/components/ProfilePhoto';
 import api from '@/services/api';
 import { ENDPOINTS, COLORS } from '@/constants/config';
@@ -98,6 +99,8 @@ export default function CollectorDashboard() {
           </TouchableOpacity>
         </View>
       </View>
+
+      <PendingApprovalBanner />
 
       <View style={styles.quickStats}>
         <View style={[styles.quickStatCard, { backgroundColor: '#E3F2FD' }]}>

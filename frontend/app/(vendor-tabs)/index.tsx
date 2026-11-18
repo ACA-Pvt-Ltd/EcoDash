@@ -11,6 +11,7 @@ import {
 import { useRouter, Redirect } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '@/context/AuthContext';
+import PendingApprovalBanner from '@/components/PendingApprovalBanner';
 import api from '@/services/api';
 import { ENDPOINTS, COLORS } from '@/constants/config';
 import { useTranslation } from '@/context/LanguageContext';
@@ -87,6 +88,8 @@ export default function VendorDashboard() {
         <Text style={styles.greeting}>{t('screens.hello', { name: user?.name ?? '' })}! 🏭</Text>
         <Text style={styles.subtitle}>Vendor Dashboard</Text>
       </View>
+
+      <PendingApprovalBanner />
 
       <View style={styles.quickStats}>
         <View style={[styles.quickStatCard, { backgroundColor: '#E3F2FD' }]}>

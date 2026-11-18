@@ -9,12 +9,13 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ref, push, onValue, query, orderByChild } from 'firebase/database';
-import { db } from '@/services/firebase';
+import { db, ensureChatAccess } from '@/services/firebase';
 import { COLORS } from '@/constants/config';
 import { useAuth } from '@/context/AuthContext';
 import { chatRoomId, chatRoomLabel } from '@/utils/chatRoom';
@@ -48,34 +49,56 @@ export default function CollectorChatScreen() {
   );
   const roomId = room?.roomId;
 
+  const userId = user?._id;
+  const userRole = user?.role;
+
   useEffect(() => {
-    if (!roomId) {
+    if (!roomId || !userId || !userRole) {
       setConnecting(false);
       return;
     }
 
-    const messagesRef = query(ref(db, `chats/${roomId}`), orderByChild('createdAt'));
+    let unsubscribe: (() => void) | undefined;
+    let cancelled = false;
 
-    const unsubscribe = onValue(messagesRef, (snapshot) => {
-      const msgs: ChatMessage[] = [];
-      snapshot.forEach((child) => {
-        const val = child.val();
-        msgs.push({
-          _id: child.key!,
-          senderId: val.senderId,
-          senderName: val.senderName,
-          senderRole: val.senderRole,
-          text: val.text,
-          createdAt: new Date(val.createdAt).toISOString(),
+    // Sign in and join the room first: the database rules only let the two
+    // people in this deal read or post here
+    ensureChatAccess(roomId, { _id: userId, role: userRole })
+      .then(() => {
+        if (cancelled) return;
+        const messagesRef = query(ref(db, `chats/${roomId}`), orderByChild('createdAt'));
+        unsubscribe = onValue(messagesRef, (snapshot) => {
+          const msgs: ChatMessage[] = [];
+          snapshot.forEach((child) => {
+            const val = child.val();
+            msgs.push({
+              _id: child.key!,
+              senderId: val.senderId,
+              senderName: val.senderName,
+              senderRole: val.senderRole,
+              text: val.text,
+              createdAt: new Date(val.createdAt).toISOString(),
+            });
+          });
+          setMessages(msgs);
+          setConnecting(false);
+          setTimeout(() => flatListRef.current?.scrollToEnd({ animated: false }), 80);
+        }, () => {
+          setConnecting(false);
+          Alert.alert('Chat unavailable', "You don't have access to this chat.");
         });
+      })
+      .catch((error: any) => {
+        if (cancelled) return;
+        setConnecting(false);
+        Alert.alert('Chat unavailable', error?.message || 'Could not open this chat. Please try again.');
       });
-      setMessages(msgs);
-      setConnecting(false);
-      setTimeout(() => flatListRef.current?.scrollToEnd({ animated: false }), 80);
-    });
 
-    return () => unsubscribe();
-  }, [roomId]);
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
+  }, [roomId, userId, userRole]);
 
   const sendMessage = async () => {
     const text = input.trim();

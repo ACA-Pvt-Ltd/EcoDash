@@ -119,8 +119,8 @@ export default function RegisterScreen() {
       return;
     }
 
-    if (password.length < 6) {
-      Alert.alert('Error', 'Password must be at least 6 characters');
+    if (password.length < 8) {
+      Alert.alert('Error', 'Password must be at least 8 characters');
       return;
     }
 
@@ -257,7 +257,7 @@ export default function RegisterScreen() {
             <Text style={styles.label}>Password *</Text>
             <TextInput
               style={styles.input}
-              placeholder="At least 6 characters"
+              placeholder="At least 8 characters"
               placeholderTextColor="#9CA3AF"
               value={formData.password}
               onChangeText={(value) => handleChange('password', value)}

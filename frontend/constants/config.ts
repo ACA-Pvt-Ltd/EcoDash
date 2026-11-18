@@ -80,6 +80,8 @@ export const ENDPOINTS = {
 
   // Chat
   CHAT_HISTORY: (roomId: string) => `/chat/history/${roomId}`,
+  CHAT_FIREBASE_TOKEN: '/chat/firebase-token', // Firebase sign-in for chat
+  CHAT_JOIN_ROOM: (roomId: string) => `/chat/rooms/${roomId}/join`,
 };
 
 // Storage Keys

@@ -21,7 +21,7 @@ jest.mock('@/context/AuthContext', () => ({
 const fillRequired = (over: Partial<Record<string, string>> = {}) => {
   fireEvent.changeText(screen.getByPlaceholderText('Enter your name'), over.name ?? 'Nimal Perera');
   fireEvent.changeText(screen.getByPlaceholderText('Enter your email'), over.email ?? 'nimal@example.com');
-  fireEvent.changeText(screen.getByPlaceholderText('At least 6 characters'), over.password ?? 'secret123');
+  fireEvent.changeText(screen.getByPlaceholderText('At least 8 characters'), over.password ?? 'secret123');
   fireEvent.changeText(screen.getByPlaceholderText('Re-enter password'), over.confirm ?? 'secret123');
 };
 
@@ -99,14 +99,14 @@ describe('Register form', () => {
       expect(alertMessages()).toContain('Passwords do not match');
     });
 
-    it('rejects a password shorter than 6 characters', async () => {
+    it('rejects a password shorter than 8 characters', async () => {
       render(<RegisterScreen />);
       fillRequired({ password: 'abc', confirm: 'abc' });
 
       await submit();
 
       expect(mockRegister).not.toHaveBeenCalled();
-      expect(alertMessages()).toContain('Password must be at least 6 characters');
+      expect(alertMessages()).toContain('Password must be at least 8 characters');
     });
 
     it('accepts a valid user registration', async () => {

@@ -44,6 +44,15 @@ jest.mock('firebase/database', () => ({
   orderByChild: jest.fn(),
 }));
 
+// Chat sign-in (services/firebase.ts ensureChatAccess / signOutOfChat)
+jest.mock('firebase/auth', () => ({
+  initializeAuth: jest.fn(() => ({ currentUser: null })),
+  getAuth: jest.fn(() => ({ currentUser: null })),
+  inMemoryPersistence: {},
+  signInWithCustomToken: jest.fn(() => Promise.resolve()),
+  signOut: jest.fn(() => Promise.resolve()),
+}));
+
 // ---------------------------------------------------------------- icons
 // The real icon components load fonts asynchronously and update state after the
 // test has moved on, producing act() warnings unrelated to the code under test.
