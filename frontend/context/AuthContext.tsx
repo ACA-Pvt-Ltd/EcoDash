@@ -2,6 +2,7 @@ import React, { createContext, useState, useContext, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import api from '@/services/api';
 import { ENDPOINTS, STORAGE_KEYS } from '@/constants/config';
+import { signOutOfChat } from '@/services/firebase';
 
 export interface User {
   _id: string;
@@ -18,6 +19,7 @@ export interface User {
   totalWasteCollected?: number;
   totalTransactions?: number;
   acceptedWasteTypes?: string[];
+  isVerified?: boolean; // collectors and vendors: false until an admin approves the account
   address?: { street?: string; city?: string; state?: string; zipCode?: string };
   description?: string;
   businessType?: string;
@@ -45,6 +47,7 @@ interface AuthContextType {
   register: (data: any) => Promise<void>;
   logout: () => Promise<void>;
   updateUser: (userData: Partial<User>) => void;
+  updateToken: (token: string) => Promise<void>;
   refreshUser: () => Promise<User | undefined>;
 }
 
@@ -56,6 +59,7 @@ const AuthContext = createContext<AuthContextType>({
   register: async () => {},
   logout: async () => {},
   updateUser: () => {},
+  updateToken: async () => {},
   refreshUser: async () => undefined,
 });
 
@@ -133,6 +137,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async () => {
+    signOutOfChat();
     try {
       await AsyncStorage.multiRemove([
         STORAGE_KEYS.TOKEN,
@@ -156,6 +161,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(updatedUser);
       AsyncStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(updatedUser));
     }
+  };
+
+  // Replaces the stored session token (e.g. the fresh one issued after a password change)
+  const updateToken = async (newToken: string) => {
+    setToken(newToken);
+    await AsyncStorage.setItem(STORAGE_KEYS.TOKEN, newToken);
   };
 
   const refreshUser = async () => {
@@ -182,6 +193,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         register,
         logout,
         updateUser,
+        updateToken,
         refreshUser,
       }}
     >

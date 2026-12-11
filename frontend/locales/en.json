@@ -146,5 +146,9 @@
     "failedTitle": "Couldn't save",
     "failed": "Something went wrong. Please check your connection and try again.",
     "loadFailed": "Couldn't load your latest details. You can still edit and save."
+  },
+  "pendingApproval": {
+    "title": "Waiting for approval",
+    "body": "The EcoDash team is reviewing your account. You can look around now; recording collections, buying and selling unlock once your account is verified."
   }
 }

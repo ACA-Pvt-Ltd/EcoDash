@@ -19,6 +19,12 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
 }));
 
+// Chat sign-in calls the API before subscribing; the server grants access here
+jest.mock('@/services/api', () => ({
+  __esModule: true,
+  default: { post: jest.fn(() => Promise.resolve({ success: true, data: { token: 'firebase-token' } })) },
+}));
+
 jest.mock('@/context/AuthContext', () => ({
   useAuth: () => ({ user: { _id: 'me-1', name: 'Tester', role: 'collector' } }),
 }));

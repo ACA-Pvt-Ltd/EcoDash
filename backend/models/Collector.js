@@ -87,9 +87,11 @@ const collectorSchema = new mongoose.Schema({
     type: Boolean,
     default: true
   },
+  // Self-registered collectors start unverified; admin-created ones are verified
+  // on creation. Value-moving routes require it (middleware/auth requireVerified).
   isVerified: {
     type: Boolean,
-    default: true // Set to true for development; change to false for production
+    default: false
   },
   verifiedBy: {
     type: mongoose.Schema.Types.ObjectId,

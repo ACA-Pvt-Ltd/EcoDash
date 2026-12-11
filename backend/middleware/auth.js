@@ -101,6 +101,17 @@ exports.authorize = (...roles) => {
   };
 };
 
+// Self-registered collectors and vendors can sign in straight away, but can't
+// move points, cash or stock until an admin verifies them in the portal
+exports.requireVerified = (req, res, next) => {
+  if (req.user?.isVerified) return next();
+  return res.status(403).json({
+    success: false,
+    code: 'ACCOUNT_PENDING',
+    message: 'Your account is waiting for approval by the EcoDash team. You can do this once your account is verified.'
+  });
+};
+
 // Admin portal: allow the request if the admin's role has ANY of the given permission keys
 exports.requirePermission = (...keys) => {
   return async (req, res, next) => {

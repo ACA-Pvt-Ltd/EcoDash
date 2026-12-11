@@ -2,6 +2,8 @@
 
 Companion to [system-architecture.md](system-architecture.md) §12 and §15. The trust-boundary diagram is in §15.1 of that document. This file holds the detailed assessment. Evidence labels: **[V]** verified in code, **[I]** inferred, **[U]** unknown / needs runtime verification, **[R]** recommended.
 
+> **Status:** most findings below were fixed on branch `fix/security-findings`. See [§9 Remediation status](#9-remediation-status) for each finding.
+
 > **Scope and method.** This is a static review of the repository at commit `66d077c`. No penetration testing was done, and no production system, Firebase project, Vercel project or database was accessed. Secret values found in the repository are **not reproduced** in this document.
 
 ## 1. Attack surface
@@ -135,3 +137,33 @@ flowchart TD
 4. **S4:** atomic conditional updates (`findOneAndUpdate({_id, points: {$gte: n}}, {$inc: {points: -n}})`) and transactions.
 5. **S6, S9, S11:** HttpOnly session cookie set by a Next.js route handler; set `passwordChangedAt` on change; stronger password policy; per-account login throttling with a shared store.
 6. **S7, S10, S16, S17:** generic production errors; set-password links instead of emailed passwords; structured logs without payloads; enable `mongoose.set('sanitizeFilter', true)` or validate types.
+
+## 9. Remediation status
+
+Fixed on branch `fix/security-findings` (2026-11-18). **Verification:** the real backend was run against a throwaway in-memory MongoDB and attacked with 25 scripted checks. All 25 pass on the branch, and 24 of them fail on the original code; for example, a collector could credit LKR 1,999,998 for 2 kg, and 5 parallel redemptions issued 5 codes for one balance. The admin portal session was tested end to end against the built portal (10/10 checks). The mobile Jest suite passes (30 suites, 347 tests).
+
+| ID | Status | What changed | Still needed |
+|---|---|---|---|
+| S1 | **Fixed in code; needs deploy steps** | Backend issues Firebase custom tokens (`POST /api/chat/firebase-token`) and grants room membership after a participant check (`POST /api/chat/rooms/:roomId/join`, `services/chatAccess.js`). The app signs in before subscribing (`ensureChatAccess`). `database.rules.json` allows only members to read and post, as themselves, append-only, text ≤ 1000 chars. | Set `FIREBASE_SERVICE_ACCOUNT` on the backend, deploy backend and app, **then** `firebase deploy --only database`. App builds older than this change lose chat once the rules are live. |
+| S2 | **Fixed in code; secret must be rotated** | Portal middleware has no fallback secret (fails closed) and requires an admin role claim. The literal is removed from `FEATURES.md`. | The old value is still in git history and in local `.env` files: set a new random `JWT_SECRET` on the backend and portal (Vercel and local). This signs everyone out once. |
+| S3 | **Fixed** | Self-registered collectors and vendors start unverified; `requireVerified` gates the 13 routes that move points, cash or stock. Drop-off cash and points are computed server-side from AppConfig rates (`services/rewardRates.js`); client `cashAmount` is ignored; weight is capped at 1000 kg; deleted or deactivated users can't receive rewards. The app shows a "Waiting for approval" notice. | Run `node verify-existing-accounts.js --apply` once at deploy, or existing self-registered vendors will be blocked. |
+| S4 | **Fixed (main paths)** | Conditional atomic updates for reward redemption (stock, then points, refunded on failure), vendor offer reservation, collector bids, pickup completion (pays once), and redemption-code verification. | Account deletion and collector accept/reject of vendor requests still use multiple writes without a transaction. |
+| S5 | **Fixed** | `purchaseWaste` checks the offer's collector and waste type, quantity ≤ offered, and price ≥ the collector's minimum. | — |
+| S6 | **Fixed** | Admin JWT lives in an HttpOnly, Secure, SameSite=Strict cookie set by `POST /api/session`; all calls go through the same-origin proxy `/api/backend/*`; no `localStorage`. | Backend tokens still last 7 days (`JWT_EXPIRE`); the cookie lasts 24 h. |
+| S7 | **Fixed** | In production, every 500 response's message is replaced centrally (`server.js`) and the real one is logged. | — |
+| S8 | **Partly fixed** | QR lookup returns masked email and phone and only finds active accounts. | QR payloads are still unsigned; signing them means regenerating every user's QR code. |
+| S9 | **Fixed** | Changing the password sets `passwordChangedAt` (other sessions are signed out) and returns a fresh token, which the app stores. | — |
+| S10 | **Partly fixed** | Welcome email HTML-escapes every field. | Initial passwords are still emailed; a set-password link flow would remove that. |
+| S11 | **Fixed** | 8-character minimum (server and app); per-account lockout after 5 failed logins for 15 min (a reset lifts it). | The per-IP limiter is still in memory per serverless instance. |
+| S12 | **Fixed** | One email per app account across user, collector and vendor, case-insensitive, including admin-created accounts. Admin (staff) accounts stay separate by design. | — |
+| S13 | **Fixed** | Socket.IO `join_room` checks membership; `send_message` requires having joined. | — |
+| S14 | **Fixed** | Allow-lists for collector offer edits (only while `available`), vendor reward edits, admin collector, vendor and challenge edits. An admin edit can no longer store an unhashed password. | — |
+| S15 | **Fixed** | `seed.js` refuses to run without `SEED_CONFIRM=wipe-and-reseed`, and never under `NODE_ENV=production`. | — |
+| S16 | **Fixed** | Debug logs of payments and request data removed. | — |
+| S17 | **Fixed** | Emails are normalised to plain lowercase strings on every auth and admin-create path, so `{"$ne": …}` can't reach a query. | — |
+
+**Dependencies** (`npm audit --omit=dev` / `pnpm audit --prod`):
+- **Backend:** 25 → 11 (0 critical). The 3 remaining highs need major upgrades of `cloudinary`, `multer-storage-cloudinary` and `nodemailer`.
+- **Admin portal:** Next.js 16.2.6 → 16.4.5, 35 → 5 (0 critical).
+- **Mobile app:** 50 findings remain, almost all in the Expo/React Native toolchain. They need an Expo SDK upgrade.
+

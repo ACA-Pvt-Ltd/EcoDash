@@ -28,19 +28,19 @@ async function sendWelcomeEmail({ to, name, role, password }) {
   <div style="max-width:520px;margin:40px auto;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08)">
     <div style="background:#2ECC71;padding:28px 32px">
       <h1 style="color:#fff;margin:0;font-size:22px">Welcome to EcoDash 🌿</h1>
-      <p style="color:rgba(255,255,255,.85);margin:6px 0 0;font-size:14px">Your ${roleLabel} account is ready</p>
+      <p style="color:rgba(255,255,255,.85);margin:6px 0 0;font-size:14px">Your ${escapeHtml(roleLabel)} account is ready</p>
     </div>
     <div style="padding:28px 32px">
-      <p style="font-size:15px;color:#333">Hi <strong>${name}</strong>,</p>
+      <p style="font-size:15px;color:#333">Hi <strong>${escapeHtml(name)}</strong>,</p>
       <p style="font-size:14px;color:#555;line-height:1.6">
-        An EcoDash administrator has created a <strong>${roleLabel}</strong> account for you.
+        An EcoDash administrator has created a <strong>${escapeHtml(roleLabel)}</strong> account for you.
         Here are your login credentials:
       </p>
       <div style="background:#f8f8f8;border-radius:8px;padding:16px 20px;margin:20px 0">
         <p style="margin:0 0 8px;font-size:13px;color:#888;text-transform:uppercase;letter-spacing:.5px">Login Email</p>
-        <p style="margin:0 0 16px;font-size:15px;font-weight:600;color:#222">${to}</p>
+        <p style="margin:0 0 16px;font-size:15px;font-weight:600;color:#222">${escapeHtml(to)}</p>
         <p style="margin:0 0 8px;font-size:13px;color:#888;text-transform:uppercase;letter-spacing:.5px">Temporary Password</p>
-        <p style="margin:0;font-size:18px;font-weight:700;color:#2ECC71;letter-spacing:1px">${password}</p>
+        <p style="margin:0;font-size:18px;font-weight:700;color:#2ECC71;letter-spacing:1px">${escapeHtml(password)}</p>
       </div>
       <p style="font-size:13px;color:#888;line-height:1.6">
         Please change your password after your first login. Keep these credentials safe.
@@ -59,11 +59,11 @@ async function sendWelcomeEmail({ to, name, role, password }) {
   await transporter.sendMail({
     from: process.env.EMAIL_FROM || `"EcoDash" <${process.env.EMAIL_USER}>`,
     to,
-    subject: `Welcome to EcoDash - Your ${roleLabel} Account Details`,
+    subject: `Welcome to EcoDash - Your ${escapeHtml(roleLabel)} Account Details`,
     html,
   });
 
-  console.log(`✉️  Welcome email sent to ${to}`);
+  console.log(`✉️  Welcome email sent to ${escapeHtml(to)}`);
   return true;
 }
 

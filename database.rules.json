@@ -1,8 +1,20 @@
 {
   "rules": {
+    ".read": false,
+    ".write": false,
+    "chatMembers": {
+      ".read": false,
+      ".write": false
+    },
     "chats": {
-      ".read": true,
-      ".write": true
+      "$roomId": {
+        ".read": "auth != null && root.child('chatMembers').child($roomId).child(auth.uid).exists()",
+        ".indexOn": ["createdAt"],
+        "$messageId": {
+          ".write": "auth != null && !data.exists() && root.child('chatMembers').child($roomId).child(auth.uid).exists()",
+          ".validate": "newData.hasChildren(['senderId', 'senderName', 'senderRole', 'text', 'createdAt']) && newData.child('senderId').val() === auth.token.appUserId && newData.child('senderRole').val() === auth.token.role && newData.child('senderName').isString() && newData.child('senderName').val().length <= 100 && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 1000 && newData.child('createdAt').isNumber()"
+        }
+      }
     }
   }
 }

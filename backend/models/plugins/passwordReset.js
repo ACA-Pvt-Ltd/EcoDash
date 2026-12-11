@@ -13,6 +13,9 @@ function passwordReset(schema) {
     resetPasswordExpire: Date,
     resetPasswordAttempts: { type: Number, default: 0 },
     passwordChangedAt: Date,
+    // Failed sign-ins in a row; reaching MAX_FAILED_LOGINS locks sign-in until lockedUntil
+    failedLoginAttempts: { type: Number, default: 0 },
+    lockedUntil: Date,
   });
 
   // Generates a 6-digit code, stores only its hash, and returns the plain code
@@ -34,3 +37,5 @@ function passwordReset(schema) {
 module.exports = passwordReset;
 module.exports.hashResetCode = hashResetCode;
 module.exports.RESET_CODE_TTL_MS = RESET_CODE_TTL_MS;
+module.exports.MAX_FAILED_LOGINS = 5;
+module.exports.LOGIN_LOCK_MS = 15 * 60 * 1000; // 15 minutes

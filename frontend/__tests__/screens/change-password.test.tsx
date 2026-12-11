@@ -36,7 +36,7 @@ describe('Change password screen', () => {
 
   it.each([
     ['all fields are required', ['', '', ''], 'Please fill in all fields'],
-    ['new password is too short', ['oldpass1', '123', '123'], 'New password must be at least 6 characters'],
+    ['new password is too short', ['oldpass1', '123', '123'], 'New password must be at least 8 characters'],
     ['new passwords must match', ['oldpass1', 'newpass1', 'newpass2'], 'New passwords do not match'],
     ['new password must differ', ['oldpass1', 'oldpass1', 'oldpass1'], 'New password must be different from your current password'],
   ])('checks that %s before calling the API', (_name, [c, n, k], message) => {

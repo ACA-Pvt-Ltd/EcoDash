@@ -59,6 +59,23 @@ app.use(cors({
 app.use(express.json({ limit: '50kb' }));
 app.use(express.urlencoded({ extended: true, limit: '50kb' }));
 
+// In production, never send internal error text (Mongoose casts, stack hints)
+// to clients. Most controllers answer 500 with error.message themselves, so the
+// message is replaced here, centrally, and the real one goes to the logs.
+if (process.env.NODE_ENV === 'production') {
+  app.use((req, res, next) => {
+    const json = res.json.bind(res);
+    res.json = (body) => {
+      if (res.statusCode === 500 && body && body.success === false) {
+        console.error(`500 ${req.method} ${req.originalUrl}: ${body.message}`);
+        return json({ ...body, message: 'Something went wrong. Please try again.' });
+      }
+      return json(body);
+    };
+    next();
+  });
+}
+
 // Static folder for uploads
 app.use('/uploads', express.static('uploads'));
 

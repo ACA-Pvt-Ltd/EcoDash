@@ -8,6 +8,19 @@ const Badge = require('./models/Badge');
 const Challenge = require('./models/Challenge');
 const Reward = require('./models/Reward');
 
+// seed.js deletes every user, collector, vendor and admin before reseeding.
+// Refuse unless explicitly confirmed, so it can't be run against a real
+// database by accident: SEED_CONFIRM=wipe-and-reseed npm run seed
+if (process.env.SEED_CONFIRM !== 'wipe-and-reseed') {
+  console.error('Refusing to seed: this DELETES all accounts in the database at MONGODB_URI.');
+  console.error('If that is really what you want, run: SEED_CONFIRM=wipe-and-reseed npm run seed');
+  process.exit(1);
+}
+if (process.env.NODE_ENV === 'production') {
+  console.error('Refusing to seed while NODE_ENV=production.');
+  process.exit(1);
+}
+
 const connectDB = async () => {
   try {
     await mongoose.connect(process.env.MONGODB_URI);

@@ -62,10 +62,9 @@ function AdminShell({ children }: { children: React.ReactNode }) {
     }
   }, [loading, me, allowed, pathname, navItems, router]);
 
-  function handleLogout() {
-    document.cookie = 'ecodash_admin_token=; path=/; max-age=0';
-    localStorage.removeItem('ecodash_admin_token');
-    localStorage.removeItem('ecodash_admin_name');
+  async function handleLogout() {
+    // Clears the HttpOnly session cookie (only the portal's server can)
+    await fetch('/api/session', { method: 'DELETE' }).catch(() => {});
     router.replace('/login');
   }
 

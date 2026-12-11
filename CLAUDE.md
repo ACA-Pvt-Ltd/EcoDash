@@ -18,7 +18,8 @@ Three independent apps in one repo — there is **no root `package.json`**; inst
 # backend/ (npm)
 npm run dev            # nodemon server.js — listens on PORT (default 3000)
 npm start
-npm run seed           # DESTRUCTIVE: deleteMany on User/Collector/Vendor/Admin/Badge/Challenge/Reward, then reseeds
+SEED_CONFIRM=wipe-and-reseed npm run seed   # DESTRUCTIVE: deleteMany on User/Collector/Vendor/Admin/Badge/Challenge/Reward, then reseeds; refuses without SEED_CONFIRM or under NODE_ENV=production
+node verify-existing-accounts.js [--apply]   # one-off: verify current collectors/vendors (dry run without --apply)
 ADMIN_EMAIL=... ADMIN_PASSWORD=... node create-admin.js         # create admin
 ADMIN_EMAIL=... ADMIN_PASSWORD=... node create-admin.js reset   # reset admin password
 
@@ -36,7 +37,7 @@ pnpm build
 pnpm lint
 ```
 
-There is no test suite in any of the three apps — no test runner is configured and no test files exist. Verification is manual (run the app / hit the API).
+Only `frontend/` has automated tests: Jest + jest-expo (`npm test`, suites in `frontend/__tests__/`, mocks in `jest.setup.ts`). The backend and admin portal have no test runner; verify them manually (run the app / hit the API).
 
 ## Architecture
 
@@ -57,7 +58,7 @@ All responses follow `{ success, data?, message? }`. Auth routes are rate-limite
 - The mobile chat screens ([frontend/app/(tabs)/chat.tsx](frontend/app/%28tabs%29/chat.tsx) and the collector/vendor equivalents) read and write **Firebase Realtime Database** at `chats/<roomId>`.
 - `backend/socket/chatHandler.js`, `backend/routes/chat.js` (Mongo-backed history), and [frontend/services/socketService.ts](frontend/services/socketService.ts) are the older Socket.IO path. `socketService` is currently imported by nothing.
 
-Room IDs are shared by both: `req_<CollectorPurchaseRequest _id>` (user ↔ collector) and `pur_<WastePurchase _id>` (collector ↔ vendor). [database.rules.json](database.rules.json) currently allows public read/write on `chats`.
+Room IDs are shared by both: `req_<CollectorPurchaseRequest _id>` (user ↔ collector) and `pur_<WastePurchase _id>` (collector ↔ vendor). Access is locked down: before subscribing, screens call `ensureChatAccess` ([frontend/services/firebase.ts](frontend/services/firebase.ts)), which signs in to Firebase with a custom token from `POST /api/chat/firebase-token` and joins via `POST /api/chat/rooms/:roomId/join` (participant check in [backend/services/chatAccess.js](backend/services/chatAccess.js), written to `chatMembers/` by the Admin SDK). [database.rules.json](database.rules.json) only lets room members read and post, as themselves. The backend needs `FIREBASE_SERVICE_ACCOUNT`; until it's set the routes answer 503 and the app falls back to unauthenticated chat, which stops working once the rules are deployed.
 
 ### The three-tier marketplace
 
@@ -71,11 +72,13 @@ User creates UserWasteOffer
   → Vendor creates WastePurchase → collector accepts/rejects → completed → vendor inventory
 ```
 
-Separately, `WasteTransaction` records direct drop-offs: collector scans the user's QR (`POST /api/collectors/verify-qr`), then records the collection, which awards points and cash.
+Separately, `WasteTransaction` records direct drop-offs: collector scans the user's QR (`POST /api/collectors/verify-qr`), then records the collection, which awards points and cash. Both amounts are computed server-side from the configured rates; any `cashAmount` the app sends is ignored.
 
-### Runtime-configurable rates (3 places to keep in sync)
+Collectors and vendors who sign up in the app start `isVerified: false`. Every route that moves points, cash or stock is gated by `requireVerified` ([backend/middleware/auth.js](backend/middleware/auth.js)) until an admin turns on **Verified** in the portal. Admin-created accounts are verified on creation. Status changes on offers, bids, purchases and redemptions use conditional `findOneAndUpdate`s, so concurrent requests can't double-claim them; keep that pattern.
 
-Points/cash per kg, waste categories, and upload limits are stored as `AppConfig` key/value docs, edited from the admin portal's config page, served publicly by `GET /api/config`, and consumed via [frontend/context/AppConfigContext.tsx](frontend/context/AppConfigContext.tsx) (`useAppConfig()`). Hard-coded fallbacks exist in **both** [backend/routes/config.js](backend/routes/config.js) (`DEFAULT_CONFIG`) and [frontend/constants/config.ts](frontend/constants/config.ts) (`WASTE_TYPES` / `POINTS_PER_KG` / `CASH_PER_KG`). Screens should read from `useAppConfig()`, not the constants.
+### Runtime-configurable rates (2 places to keep in sync)
+
+Points/cash per kg, waste categories, and upload limits are stored as `AppConfig` key/value docs, edited from the admin portal's config page, served publicly by `GET /api/config`, and consumed via [frontend/context/AppConfigContext.tsx](frontend/context/AppConfigContext.tsx) (`useAppConfig()`). The backend awards drop-off rewards from them via `getRewardRates()` ([backend/services/rewardRates.js](backend/services/rewardRates.js)). Default rates live in [backend/config/rateDefaults.js](backend/config/rateDefaults.js) (used by `routes/config.js`, the admin config seed and `utils/helpers.js`) and again in [frontend/constants/config.ts](frontend/constants/config.ts) (`WASTE_TYPES` / `POINTS_PER_KG` / `CASH_PER_KG`). Screens should read from `useAppConfig()`, not the constants.
 
 ### API base URLs are hard-coded, not env-driven
 
@@ -97,7 +100,7 @@ The backend's CORS allowlist is a literal array in [backend/server.js](backend/s
 
 ### Admin portal
 
-Login posts to the same `/api/auth/login` with `role: 'admin'` and stores the JWT in a JS-readable `ecodash_admin_token` cookie (24 h). [my-app/middleware.ts](my-app/middleware.ts) verifies it edge-side with `jose` using `JWT_SECRET` (which must match the backend's) and redirects to `/login` on failure. Pages are plain client components calling `apiFetch` from `lib/api.ts` against `/api/admin/*`; all those routes are `protect` + `authorize('admin','superadmin')`, plus a per-route `requirePermission('<key>')`.
+The login page posts to the portal's own `POST /api/session` ([my-app/app/api/session/route.ts](my-app/app/api/session/route.ts)), which calls the backend's `/api/auth/login` with `role: 'admin'` and stores the JWT in an **HttpOnly** `ecodash_admin_token` cookie (24 h); browser code never sees the token. Pages are plain client components calling `apiFetch` from `lib/api.ts`, which goes through the same-origin proxy `/api/backend/*` ([my-app/app/api/backend/[...path]/route.ts](my-app/app/api/backend/%5B...path%5D/route.ts)) that adds the token server-side; the backend URL is `BACKEND_API_URL` ([my-app/lib/server/session.ts](my-app/lib/server/session.ts)). [my-app/middleware.ts](my-app/middleware.ts) verifies the cookie edge-side with `jose` using `JWT_SECRET` (must match the backend's; there is no fallback, so it fails closed) and requires an admin role. All `/api/admin/*` routes are `protect` + `authorize('admin','superadmin')`, plus a per-route `requirePermission('<key>')`.
 
 **Admin roles & permissions.** Permission keys live in one catalog, [backend/config/adminPermissions.js](backend/config/adminPermissions.js), which also defines the built-in roles Executive / Manager / Admin. Roles are `AdminRole` documents; `Admin.adminRole` points at one. [backend/services/adminAccess.js](backend/services/adminAccess.js) resolves an admin's permissions: Executive always gets the whole catalog, and an admin with no role (legacy, or made by `create-admin.js`) is migrated to Executive on first request. Executives edit roles on the portal's Roles & Access page and assign them on Admin Accounts. In the portal, `useAccess().can(key)` from [my-app/lib/access.tsx](my-app/lib/access.tsx) hides nav items and buttons; the backend is what enforces it. To add a feature: add a catalog entry, guard its route with `requirePermission`, and give its nav item/buttons the same key — the switch appears on Roles & Access automatically, on for Executive and off for everyone else; listing the key in a `DEFAULT_ROLES` entry also grants it once to that built-in role in existing databases (`seededPermissions`).
 
@@ -109,7 +112,7 @@ Offer media goes to **Cloudinary** via `multer-storage-cloudinary` ([backend/mid
 
 ## Environment
 
-Backend `.env` (see [backend/.env.example](backend/.env.example)): `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRE` (7d), `PORT`, `NODE_ENV`, plus `CLOUDINARY_URL` and nodemailer credentials used by [backend/utils/email.js](backend/utils/email.js) (welcome emails on admin-created collector/vendor accounts). `my-app/.env.local` needs `JWT_SECRET`. Firebase config is inlined in [frontend/services/firebase.ts](frontend/services/firebase.ts) (project `ecodash-27845`).
+Backend `.env` (see [backend/.env.example](backend/.env.example)): `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRE` (7d), `PORT`, `NODE_ENV`, plus `CLOUDINARY_URL` and nodemailer credentials used by [backend/utils/email.js](backend/utils/email.js) (welcome emails on admin-created collector/vendor accounts). `FIREBASE_SERVICE_ACCOUNT` enables secure chat. `my-app/.env.local` needs `JWT_SECRET` (no fallback) and optionally `BACKEND_API_URL`. Firebase config is inlined in [frontend/services/firebase.ts](frontend/services/firebase.ts) (project `ecodash-27845`).
 
 ## Reference docs
 

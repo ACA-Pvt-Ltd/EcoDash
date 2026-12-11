@@ -80,8 +80,8 @@ export default function ForgotPasswordScreen() {
       Alert.alert('Error', 'Please enter the 6-digit code from your email');
       return;
     }
-    if (newPassword.length < 6) {
-      Alert.alert('Error', 'Password must be at least 6 characters');
+    if (newPassword.length < 8) {
+      Alert.alert('Error', 'Password must be at least 8 characters');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -194,7 +194,7 @@ export default function ForgotPasswordScreen() {
               <View style={styles.passwordInputContainer}>
                 <TextInput
                   style={styles.passwordInput}
-                  placeholder="At least 6 characters"
+                  placeholder="At least 8 characters"
                   placeholderTextColor="#9CA3AF"
                   value={newPassword}
                   onChangeText={setNewPassword}
