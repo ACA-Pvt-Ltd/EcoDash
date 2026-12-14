@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,10 +12,11 @@ import {
   NativeScrollEvent,
   ScrollView,
   Image,
+  RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useAppConfig } from '@/context/AppConfigContext';
 import api from '@/services/api';
 import { ENDPOINTS, COLORS, WASTE_TYPES } from '@/constants/config';
@@ -89,35 +90,51 @@ export default function MyOfferDetailsScreen() {
   const [activeSlide, setActiveSlide] = useState(0);
   const carouselRef = useRef<FlatList>(null);
   const [ratingRequest, setRatingRequest] = useState<PurchaseRequest | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
+  // This screen stays mounted between visits (hidden tab route), so reload
+  // every time it is shown: vendors may have sent or cancelled requests meanwhile.
+  useFocusEffect(
+    useCallback(() => {
+      if (!offerId) return;
+      let active = true;
+      loadData(() => active);
+      return () => { active = false; };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [offerId])
+  );
+
+  const onRefresh = () => {
+    setRefreshing(true);
     loadData();
-  }, [offerId]);
+  };
 
-  const loadData = async () => {
+  // isActive lets a focus or offer change drop answers that arrive too late
+  const loadData = async (isActive: () => boolean = () => true) => {
+    const forId = offerId;
     try {
-      setLoading(true);
       const [offersRes, reqRes] = await Promise.all([
         api.get(ENDPOINTS.COLLECTOR_OFFERS) as Promise<any>,
         api.get(ENDPOINTS.COLLECTOR_PURCHASE_REQUESTS) as Promise<any>,
       ]);
+      if (!isActive()) return;
 
       if (offersRes.success) {
-        const found = (offersRes.data || []).find((o: Offer) => o._id === offerId);
+        const found = (offersRes.data || []).find((o: Offer) => o._id === forId);
         setOffer(found || null);
       }
 
       if (reqRes.success) {
         const filtered = (reqRes.data || []).filter((r: PurchaseRequest) => {
           const rOffer = r.offer;
-          return typeof rOffer === 'string' ? rOffer === offerId : rOffer?._id === offerId;
+          return typeof rOffer === 'string' ? rOffer === forId : rOffer?._id === forId;
         });
         setRequests(filtered);
       }
     } catch {
       // ignore
     } finally {
-      setLoading(false);
+      if (isActive()) { setLoading(false); setRefreshing(false); }
     }
   };
 
@@ -283,7 +300,10 @@ export default function MyOfferDetailsScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <FocusAwareStatusBar barStyle="dark-content" backgroundColor="#fff" />
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.primary]} />}
+      >
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity onPress={() => router.push('/(collector-tabs)/offers' as any)}>

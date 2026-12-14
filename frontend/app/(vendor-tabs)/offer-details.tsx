@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -13,13 +13,14 @@ import {
   TextInput,
   Modal,
   Platform,
+  RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import api from '@/services/api';
 import { ENDPOINTS,  COLORS } from '@/constants/config';
 import { callPhone } from '@/utils/phone';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useAppConfig } from '@/context/AppConfigContext';
 import { titleCase } from '@/utils/labels';
 import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
@@ -73,19 +74,37 @@ export default function VendorOfferDetailsScreen() {
   const qty = typeof offer?.quantity === 'object' ? offer.quantity.value : offer?.quantity;
   const qtyUnit = typeof offer?.quantity === 'object' ? offer.quantity.unit : 'kg';
 
-  useEffect(() => {
-    if (offerId) loadData();
-  }, [offerId]);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const loadData = async () => {
+  // This screen stays mounted between visits (hidden tab route), so reload
+  // every time it is shown: the collector may have answered a purchase meanwhile.
+  useFocusEffect(
+    useCallback(() => {
+      if (!offerId) return;
+      let active = true;
+      loadData(() => active);
+      return () => { active = false; };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [offerId])
+  );
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    loadData();
+  };
+
+  // isActive lets a focus or offer change drop answers that arrive too late
+  const loadData = async (isActive: () => boolean = () => true) => {
+    const forId = offerId;
     try {
       const [offersRes, purchasesRes]: any[] = await Promise.all([
         api.get(ENDPOINTS.VENDOR_OFFERS),
         api.get(ENDPOINTS.VENDOR_PURCHASES),
       ]);
+      if (!isActive()) return;
 
       if (offersRes.success) {
-        const found = offersRes.data?.find((o: CollectorOffer) => o._id === offerId);
+        const found = offersRes.data?.find((o: CollectorOffer) => o._id === forId);
         if (found) setOffer(found);
         else { Alert.alert('Error', 'Offer not found'); router.push('/(vendor-tabs)/offers' as any); }
       }
@@ -94,14 +113,14 @@ export default function VendorOfferDetailsScreen() {
         // A cancelled or rejected purchase doesn't stop the vendor from buying again
         const existing = purchasesRes.data?.find((p: MyPurchase) => {
           const id = p.offerId || (typeof p.offer === 'string' ? p.offer : p.offer?._id);
-          return id === offerId && !['cancelled', 'rejected'].includes(p.status);
+          return id === forId && !['cancelled', 'rejected'].includes(p.status);
         });
         setMyPurchase(existing || null);
       }
     } catch {
-      Alert.alert('Error', 'Failed to load offer details.');
+      if (isActive()) Alert.alert('Error', 'Failed to load offer details.');
     } finally {
-      setLoading(false);
+      if (isActive()) { setLoading(false); setRefreshing(false); }
     }
   };
 
@@ -223,7 +242,13 @@ export default function VendorOfferDetailsScreen() {
         <View style={{ width: 26 }} />
       </View>
 
-      <ScrollView keyboardShouldPersistTaps="handled" style={styles.scroll} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 110 }}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        style={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 110 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.primary]} />}
+      >
 
         {/* Image Carousel */}
         <View style={styles.carouselWrap}>
