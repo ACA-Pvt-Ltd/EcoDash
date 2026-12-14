@@ -9,11 +9,12 @@ import {
   ActivityIndicator,
   Alert,
   Linking,
+  AppState,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import * as Location from 'expo-location';
+import { getUserLocation } from '@/utils/location';
 import api from '@/services/api';
 import { ENDPOINTS, COLORS } from '@/constants/config';
 import { haversineKm, inRadiusBand } from '@/utils/distance';
@@ -41,24 +42,25 @@ export default function VendorsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
-  const [locationDenied, setLocationDenied] = useState(false);
+  const [locationStatus, setLocationStatus] = useState<'pending' | 'ok' | 'denied' | 'unavailable'>('pending');
   const [radiusFilter, setRadiusFilter] = useState<RadiusFilter>('all');
   const [sortBy, setSortBy] = useState<SortBy>('nearest');
 
-  // Request location once on mount
-  useEffect(() => {
-    (async () => {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') { setLocationDenied(true); return; }
-      try {
-        const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-        setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        setLocationDenied(false);
-      } catch {
-        setLocationDenied(true);
-      }
-    })();
+  // Location for distances. Retries when the user taps the banner or comes back to
+  // the app (for example from Settings), since a first fix often isn't ready yet.
+  const locate = useCallback(async () => {
+    const result = await getUserLocation();
+    if (result.status === 'ok') setUserLocation(result.coords);
+    setLocationStatus(result.status);
   }, []);
+
+  useEffect(() => {
+    locate();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') locate();
+    });
+    return () => sub.remove();
+  }, [locate]);
 
   const fetchVendors = useCallback(async () => {
     try {
@@ -182,10 +184,15 @@ export default function VendorsScreen() {
         {!userLocation && <Text style={styles.locationHint}>Enable location for distances</Text>}
       </View>
 
-      {locationDenied && (
-        <TouchableOpacity style={styles.locationBanner} onPress={() => Linking.openSettings()}>
+      {!userLocation && (locationStatus === 'denied' || locationStatus === 'unavailable') && (
+        <TouchableOpacity
+          style={styles.locationBanner}
+          onPress={() => (locationStatus === 'denied' ? Linking.openSettings() : locate())}
+        >
           <Text style={styles.locationBannerText}>
-            📍 Location access needed for distances — tap to enable in Settings
+            {locationStatus === 'denied'
+              ? '📍 Location access needed for distances — tap to enable in Settings'
+              : "📍 Couldn't get your location — tap to try again"}
           </Text>
         </TouchableOpacity>
       )}

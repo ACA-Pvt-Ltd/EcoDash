@@ -120,3 +120,40 @@ describe('Collection points map screen', () => {
     });
   });
 });
+
+describe('location banner', () => {
+  const loc = jest.requireMock('expo-location') as Record<string, jest.Mock>;
+  const { fireEvent } = jest.requireActual('@testing-library/react-native');
+
+  beforeEach(() => {
+    mockedApi.get.mockResolvedValue(ok([]));
+  });
+  afterEach(() => {
+    loc.requestForegroundPermissionsAsync.mockResolvedValue({ status: 'granted' });
+    loc.getCurrentPositionAsync.mockResolvedValue({ coords: { latitude: 6.9271, longitude: 79.8612 } });
+  });
+
+  // REGRESSION: with permission granted but no fix yet, the banner sent people to
+  // Settings and the screen never tried again.
+  it('offers a retry, not Settings, when permission is granted but there is no fix', async () => {
+    loc.getCurrentPositionAsync.mockRejectedValue(new Error('Current location is unavailable'));
+
+    render(<MapScreen />);
+
+    const banner = await screen.findByText(/Couldn't get your location — tap to try again/);
+    expect(screen.queryByText(/enable in Settings/)).toBeNull();
+
+    loc.getCurrentPositionAsync.mockResolvedValue({ coords: { latitude: 6.9, longitude: 79.8 } });
+    fireEvent.press(banner);
+
+    await waitFor(() => expect(screen.queryByText(/tap to try again/)).toBeNull());
+  });
+
+  it('points to Settings when permission was refused', async () => {
+    loc.requestForegroundPermissionsAsync.mockResolvedValue({ status: 'denied' });
+
+    render(<MapScreen />);
+
+    expect(await screen.findByText(/tap to enable in Settings/)).toBeTruthy();
+  });
+});
