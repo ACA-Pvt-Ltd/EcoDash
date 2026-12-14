@@ -88,6 +88,10 @@ export default function CreatePurchaseRequestScreen() {
       const data = await response.json();
 
       if (data.success) {
+        // The form stays mounted: don't keep this request's price and message
+        setOfferedPrice('');
+        setMessage('');
+        setProposedPickupTime(defaultPickupTime());
         Alert.alert(
           'Success',
           'Your purchase request has been sent to the user!',

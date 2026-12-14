@@ -108,6 +108,18 @@ describe('Collector purchase request — price validation', () => {
     });
   });
 
+  describe('after sending', () => {
+    // The screen stays mounted, so the next visit used to show the old price
+    it('clears the price once the request has been sent', async () => {
+      render(<CreatePurchaseRequestScreen />);
+      fireEvent.changeText(priceInput(), '250');
+
+      submit();
+
+      await waitFor(() => expect(priceInput().props.value).toBe(''));
+    });
+  });
+
   describe('route parameter handling', () => {
     // Without a guard the URL became /user-offers/undefined/request
     it('does not post to an undefined offer id when the param is missing', () => {
