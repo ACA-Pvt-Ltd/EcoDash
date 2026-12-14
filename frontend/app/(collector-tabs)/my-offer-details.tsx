@@ -475,7 +475,7 @@ function RequestCard({
       </View>
 
       {request.notes && (
-        <Text style={styles.reqNotes}>"{request.notes}"</Text>
+        <Text style={styles.reqNotes}>“{request.notes}”</Text>
       )}
 
       {(request.status === 'pending' || request.status === 'accepted') && onChat && (
