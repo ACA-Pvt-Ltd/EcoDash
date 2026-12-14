@@ -8,6 +8,8 @@ import {
   TouchableOpacity,
   Alert,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -109,6 +111,8 @@ export default function CreatePurchaseRequestScreen() {
         <View style={{ width: 24 }} />
       </View>
 
+      {/* Keeps Send Request reachable above the keyboard (Android doesn't resize the screen) */}
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
       <ScrollView keyboardShouldPersistTaps="handled" style={styles.scrollView}>
         <View style={styles.section}>
           <Text style={styles.infoText}>
@@ -215,6 +219,7 @@ export default function CreatePurchaseRequestScreen() {
 
         <View style={styles.bottomPadding} />
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
