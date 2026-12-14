@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -16,7 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import api from '@/services/api';
 import { ENDPOINTS,  COLORS } from '@/constants/config';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useAppConfig } from '@/context/AppConfigContext';
 import OfferFilters, { FilterCountBadge } from '@/components/OfferFilters';
 import {
@@ -86,6 +86,15 @@ function getPurchaseQty(q: Purchase['quantity']) {
 export default function VendorOffersScreen() {
   const { wasteCategories } = useAppConfig();
   const [section, setSection] = useState<'offers' | 'purchases'>('offers');
+
+  // Opened with ?section=purchases after a purchase is sent
+  const { section: sectionParam } = useLocalSearchParams<{ section?: string }>();
+  useEffect(() => {
+    if (sectionParam === 'purchases' || sectionParam === 'offers') {
+      setSection(sectionParam);
+      router.setParams({ section: undefined });
+    }
+  }, [sectionParam]);
 
   // Offers state
   const [offers, setOffers] = useState<CollectorOffer[]>([]);
