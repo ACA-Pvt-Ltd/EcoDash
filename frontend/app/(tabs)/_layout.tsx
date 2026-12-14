@@ -47,6 +47,8 @@ export default function TabLayout() {
     <>
       <StatusBar style="light" backgroundColor={COLORS.primary} />
       <Tabs
+      // Back returns to the screen you came from (e.g. chat -> offer details), not always Home
+      backBehavior="history"
       screenOptions={{
         tabBarActiveTintColor: COLORS.primary,
         tabBarInactiveTintColor: "#9E9E9E",
