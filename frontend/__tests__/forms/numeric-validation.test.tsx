@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
-import CreatePurchaseRequestScreen from '@/app/(collector-tabs)/create-purchase-request';
+import CreatePurchaseRequestScreen, { defaultPickupTime } from '@/app/(collector-tabs)/create-purchase-request';
 import { ok } from '../setup/factories';
 import { mockFetchAlways } from '../setup/apiMock';
 import { alertMessages } from '../setup/alert';
@@ -119,6 +119,26 @@ describe('Collector purchase request — price validation', () => {
 
       const urls = (global.fetch as jest.Mock).mock.calls.map((c) => String(c[0]));
       expect(urls.some((u) => u.includes('undefined'))).toBe(false);
+    });
+  });
+
+  // REGRESSION: the pickup time defaulted to the moment the screen opened, so the
+  // proposed time was already in the past by the time the request was sent.
+  describe('proposed pickup time', () => {
+    it('defaults to a whole hour at least an hour ahead', () => {
+      const now = new Date(2026, 11, 14, 10, 59);
+      expect(defaultPickupTime(now)).toEqual(new Date(2026, 11, 14, 12, 0, 0, 0));
+    });
+
+    it('sends a pickup time in the future', async () => {
+      mockParams = { offerId: 'offer-1' };
+      render(<CreatePurchaseRequestScreen />);
+      fireEvent.changeText(priceInput(), '500');
+
+      submit();
+
+      await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+      expect(new Date(bodyOfLastFetch().proposedPickupTime).getTime()).toBeGreaterThan(Date.now());
     });
   });
 });
