@@ -15,6 +15,11 @@ const RELEASE_SIGNING_CONFIG = `
                 storePassword ECODASH_RELEASE_STORE_PASSWORD
                 keyAlias ECODASH_RELEASE_KEY_ALIAS
                 keyPassword ECODASH_RELEASE_KEY_PASSWORD
+                // v2 alone covers Android 7+, but v1 (JAR) lets tools that only read
+                // META-INF verify the APK, and v3 allows rotating the key later
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
             }
         }`;
 
