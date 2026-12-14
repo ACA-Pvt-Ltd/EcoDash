@@ -149,6 +149,16 @@ describe('location banner', () => {
     await waitFor(() => expect(screen.queryByText(/tap to try again/)).toBeNull());
   });
 
+  // The hint used to say "Enable location" while the first fix was still coming.
+  it('says it is finding the location while the first fix is on its way', async () => {
+    loc.getCurrentPositionAsync.mockReturnValue(new Promise(() => {}));
+
+    render(<MapScreen />);
+
+    expect(await screen.findByText('Finding your location…')).toBeTruthy();
+    expect(screen.queryByText('Enable location for distances')).toBeNull();
+  });
+
   it('points to Settings when permission was refused', async () => {
     loc.requestForegroundPermissionsAsync.mockResolvedValue({ status: 'denied' });
 

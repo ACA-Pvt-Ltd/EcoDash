@@ -9,6 +9,7 @@ const loc = Location as unknown as Record<string, jest.Mock>;
 const position = (latitude: number, longitude: number) => ({ coords: { latitude, longitude } });
 
 beforeEach(() => {
+  jest.clearAllMocks();
   loc.requestForegroundPermissionsAsync.mockResolvedValue({ status: 'granted' });
   loc.getCurrentPositionAsync.mockResolvedValue(position(6.9, 79.8));
   loc.getLastKnownPositionAsync.mockResolvedValue(null);
@@ -21,6 +22,22 @@ it('returns the current position', async () => {
 it('reports denied only when permission is refused', async () => {
   loc.requestForegroundPermissionsAsync.mockResolvedValue({ status: 'denied' });
   await expect(getUserLocation()).resolves.toEqual({ status: 'denied' });
+});
+
+// The first fix after a cold start can take 10-30 s; a recent one is used at once.
+it('uses a recent last known position without waiting for a fresh fix', async () => {
+  loc.getLastKnownPositionAsync.mockImplementation(async (opts?: { maxAge?: number }) =>
+    opts?.maxAge ? position(7.0, 80.0) : null
+  );
+  await expect(getUserLocation()).resolves.toEqual({ status: 'ok', coords: { lat: 7.0, lng: 80.0 } });
+  expect(loc.getCurrentPositionAsync).not.toHaveBeenCalled();
+});
+
+it('waits for a fresh fix when the last known position is old', async () => {
+  loc.getLastKnownPositionAsync.mockImplementation(async (opts?: { maxAge?: number }) =>
+    opts?.maxAge ? null : position(1, 1)
+  );
+  await expect(getUserLocation()).resolves.toEqual({ status: 'ok', coords: { lat: 6.9, lng: 79.8 } });
 });
 
 it('falls back to the last known position when there is no fresh fix', async () => {

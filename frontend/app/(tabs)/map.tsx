@@ -235,7 +235,9 @@ export default function MapScreen() {
           </TouchableOpacity>
         ))}
         {!userLocation && (
-          <Text style={styles.locationHint}>Enable location for distances</Text>
+          <Text style={styles.locationHint}>
+            {locationStatus === 'pending' ? 'Finding your location…' : 'Enable location for distances'}
+          </Text>
         )}
       </View>
 
