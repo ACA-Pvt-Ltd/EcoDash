@@ -337,7 +337,8 @@ export default function OfferDetailsScreen() {
                   </View>
                 )}
 
-                {req.status === 'pending' && (
+                {/* Chat stays open after accepting, to arrange the pickup */}
+                {(req.status === 'pending' || req.status === 'accepted') && (
                   <TouchableOpacity
                     style={styles.chatBtn}
                     onPress={() => router.push({

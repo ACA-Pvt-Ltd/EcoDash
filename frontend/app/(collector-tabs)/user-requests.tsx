@@ -367,6 +367,20 @@ export default function MyPurchaseRequestsScreen() {
         )}
 
         {request.status === 'accepted' && (
+          <>
+            <TouchableOpacity
+              style={styles.chatButton}
+              onPress={() => router.push({
+                pathname: '/(collector-tabs)/chat',
+                params: {
+                  userName: request.user.name,
+                  requestId: request._id,
+                },
+              } as any)}
+            >
+              <Ionicons name="chatbubble-ellipses-outline" size={18} color={COLORS.primary} />
+              <Text style={styles.chatButtonText}>Chat with User</Text>
+            </TouchableOpacity>
           <View style={styles.actionButtons}>
             <TouchableOpacity
               style={styles.contactButton}
@@ -385,6 +399,7 @@ export default function MyPurchaseRequestsScreen() {
               <Text style={styles.completeButtonText}>Complete Pickup</Text>
             </TouchableOpacity>
           </View>
+          </>
         )}
 
         {/* Completion Info */}
