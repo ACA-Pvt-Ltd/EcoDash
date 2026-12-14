@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -10,12 +10,13 @@ import {
   Image,
   FlatList,
   Dimensions,
+  RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth, type CollectorPerformance } from '@/context/AuthContext';
 import { API_URL, ENDPOINTS,  COLORS } from '@/constants/config';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useAppConfig } from '@/context/AppConfigContext';
 import RatingModal from '@/components/RatingModal';
 import PerformanceBadge from '@/components/PerformanceBadge';
@@ -77,6 +78,7 @@ export default function OfferDetailsScreen() {
   const [loading, setLoading] = useState(true);
   const [activeSlide, setActiveSlide] = useState(0);
   const [ratingRequest, setRatingRequest] = useState<PurchaseRequest | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   const mediaItems: { uri: string; isVideo: boolean }[] = [];
   if (offer?.images) offer.images.forEach(uri => mediaItems.push({ uri, isVideo: false }));
@@ -84,37 +86,60 @@ export default function OfferDetailsScreen() {
 
   const wt = wasteCategories.find(t => t.value === offer?.wasteType);
 
-  const fetchOfferDetails = async () => {
+  // Loads the offer and its requests. isActive lets a focus or offer change
+  // drop answers that arrive after the screen has moved on.
+  const loadOffer = async (isActive: () => boolean = () => true) => {
+    const forId = id;
     try {
-      const res = await fetch(`${API_URL}${ENDPOINTS.USER_OFFERS}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await res.json();
-      if (data.success) {
-        const found = data.data?.find((o: UserWasteOffer) => o._id === id);
+      const headers = { Authorization: `Bearer ${token}` };
+      const [offerData, requestsData] = await Promise.all([
+        fetch(`${API_URL}${ENDPOINTS.USER_OFFERS}`, { headers }).then(r => r.json()),
+        fetch(`${API_URL}${ENDPOINTS.USER_PURCHASE_REQUESTS}`, { headers })
+          .then(r => r.json())
+          .catch(() => null),
+      ]);
+      if (!isActive()) return;
+      if (offerData.success) {
+        const found = offerData.data?.find((o: UserWasteOffer) => o._id === forId);
         if (found) setOffer(found);
         else { Alert.alert('Error', 'Offer not found'); router.push('/(tabs)/offers' as any); }
       }
-    } catch { Alert.alert('Error', 'Failed to load offer details.'); }
-    finally { setLoading(false); }
-  };
-
-  const fetchPurchaseRequests = async () => {
-    try {
-      const res = await fetch(`${API_URL}${ENDPOINTS.USER_PURCHASE_REQUESTS}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await res.json();
-      if (data.success) {
-        const filtered = data.data?.filter((r: any) => (r.userOffer?._id || r.userOffer) === id) || [];
-        setRequests(filtered);
+      if (requestsData?.success) {
+        setRequests(requestsData.data?.filter((r: any) => (r.userOffer?._id || r.userOffer) === forId) || []);
       }
-    } catch { /* silent */ }
+    } catch {
+      if (isActive()) Alert.alert('Error', 'Failed to load offer details.');
+    } finally {
+      if (isActive()) { setLoading(false); setRefreshing(false); }
+    }
   };
 
-  useEffect(() => {
-    if (id) { fetchOfferDetails(); fetchPurchaseRequests(); }
-  }, [id]);
+  // Opening another offer must not show the previous one while it loads
+  const [shownId, setShownId] = useState(id);
+  if (shownId !== id) {
+    setShownId(id);
+    setOffer(null);
+    setRequests([]);
+    setActiveSlide(0);
+    setLoading(true);
+  }
+
+  // This screen stays mounted between visits (hidden tab route), so reload
+  // every time it is shown: a collector may have sent a request meanwhile.
+  useFocusEffect(
+    useCallback(() => {
+      if (!id) return;
+      let active = true;
+      loadOffer(() => active);
+      return () => { active = false; };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [id])
+  );
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    loadOffer();
+  };
 
   const handleRateCollector = useCallback(async (score: number, comment: string) => {
     if (!ratingRequest) return;
@@ -127,7 +152,7 @@ export default function OfferDetailsScreen() {
     if (data.success) {
       setRatingRequest(null);
       Alert.alert('Thanks!', 'Your rating has been submitted.');
-      fetchPurchaseRequests();
+      loadOffer();
     } else {
       Alert.alert('Error', data.message || 'Failed to submit rating');
       throw new Error(data.message);
@@ -153,8 +178,7 @@ export default function OfferDetailsScreen() {
               const data = await res.json();
               if (data.success) {
                 Alert.alert('Success', action === 'accepted' ? 'Request accepted!' : 'Request rejected');
-                fetchOfferDetails();
-                fetchPurchaseRequests();
+                loadOffer();
               } else Alert.alert('Error', data.message);
             } catch { Alert.alert('Error', 'Action failed.'); }
           },
@@ -215,7 +239,11 @@ export default function OfferDetailsScreen() {
           : <View style={{ width: 26 }} />}
       </View>
 
-      <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#2ECC71']} />}
+      >
         {/* Image Carousel */}
         <View style={styles.carouselWrap}>
           {mediaItems.length > 0 ? (
