@@ -31,6 +31,13 @@ describe('withReleaseSigning', () => {
     expect(out).toContain('storePassword ECODASH_RELEASE_STORE_PASSWORD');
   });
 
+  it('signs with the v1, v2 and v3 schemes', () => {
+    const out = applyReleaseSigning(TEMPLATE);
+    expect(out).toContain('enableV1Signing true');
+    expect(out).toContain('enableV2Signing true');
+    expect(out).toContain('enableV3Signing true');
+  });
+
   it('signs release builds with it and leaves debug builds alone', () => {
     const out = applyReleaseSigning(TEMPLATE);
     const [debugType, releaseType] = out.split(/buildTypes\s*\{/)[1].split(/release\s*\{/);
