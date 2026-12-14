@@ -9,6 +9,8 @@ import {
   Alert,
   ActivityIndicator,
   Image,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -221,6 +223,9 @@ export default function CreateOfferScreen() {
         <View style={{ width: 24 }} />
       </View>
 
+      {/* Android doesn't resize the screen for the keyboard (edge to edge), so without
+          this the Create Offer button stays hidden behind it */}
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
       <ScrollView keyboardShouldPersistTaps="handled" style={styles.scrollView}>
         {/* Waste Type Selection */}
         <View style={styles.section}>
@@ -481,6 +486,7 @@ export default function CreateOfferScreen() {
 
         <View style={styles.bottomPadding} />
       </ScrollView>
+      </KeyboardAvoidingView>
       </View>
     </SafeAreaView>
   );
