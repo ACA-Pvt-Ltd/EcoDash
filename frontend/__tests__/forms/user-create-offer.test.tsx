@@ -1,6 +1,7 @@
 import React from 'react';
 import { Alert } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import CreateOfferScreen from '@/app/(tabs)/create-offer';
 import { MediaUploadError, uploadOfferMedia } from '@/services/offerMedia';
 import { mockFetchAlways } from '../setup/apiMock';
@@ -64,7 +65,23 @@ describe('User creates an offer', () => {
       imageUrls: [],
       videoUrl: 'https://res.cloudinary.com/demo/video/upload/v1/ecodash/offers/videos/v.mp4',
     });
-    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Success', expect.any(String), expect.any(Array)));
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Offer created', expect.any(String)));
+  });
+
+  it('goes back to My Offers once the offer is created, with the form cleared', async () => {
+    fillAndSubmit();
+
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/(tabs)/offers'));
+    expect(screen.getByPlaceholderText('Enter quantity').props.value).toBe('');
+  });
+
+  it('stays on the form, keeping what was typed, when the server refuses the offer', async () => {
+    mockFetchAlways({ success: false, message: 'Please provide valid quantity' });
+    fillAndSubmit();
+
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Error', 'Please provide valid quantity'));
+    expect(router.push).not.toHaveBeenCalled();
+    expect(screen.getByPlaceholderText('Enter quantity').props.value).toBe('2');
   });
 
   it('sends the files with the offer to a server without direct uploads', async () => {
