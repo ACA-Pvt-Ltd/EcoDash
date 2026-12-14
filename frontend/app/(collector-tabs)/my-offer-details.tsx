@@ -21,6 +21,7 @@ import api from '@/services/api';
 import { ENDPOINTS, COLORS, WASTE_TYPES } from '@/constants/config';
 import RatingModal from '@/components/RatingModal';
 import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
+import OfferVideoSlide from '@/components/OfferVideoSlide';
 
 const { width } = Dimensions.get('window');
 
@@ -307,18 +308,15 @@ export default function MyOfferDetailsScreen() {
             showsHorizontalScrollIndicator={false}
             onMomentumScrollEnd={onCarouselScroll}
             keyExtractor={(_, i) => String(i)}
-            renderItem={({ item }) => (
+            renderItem={({ item }) => item.type === 'video' ? (
+              <OfferVideoSlide uri={item.uri} style={styles.slide} />
+            ) : (
               <View style={styles.slide}>
                 {item.uri ? (
                   <Image source={{ uri: item.uri }} style={styles.slideImage} resizeMode="cover" />
                 ) : (
                   <View style={[styles.slidePlaceholder, { backgroundColor: (wt?.color || '#95A5A6') + '20' }]}>
                     <Text style={styles.placeholderEmoji}>{wt?.icon || '♻️'}</Text>
-                  </View>
-                )}
-                {item.type === 'video' && (
-                  <View style={styles.videoOverlay}>
-                    <Ionicons name="play-circle" size={56} color="rgba(255,255,255,0.9)" />
                   </View>
                 )}
               </View>
@@ -539,12 +537,6 @@ const styles = StyleSheet.create({
   slideImage: { width: '100%', height: '100%' },
   slidePlaceholder: { width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center' },
   placeholderEmoji: { fontSize: 72 },
-  videoOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.2)',
-  },
   statusPill: {
     position: 'absolute', top: 12, left: 12,
     borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4,

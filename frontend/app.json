@@ -67,7 +67,8 @@
           "organization": "avishka-0k",
           "project": "react-native-wv"
         }
-      ]
+      ],
+      "expo-video"
     ],
     "experiments": {
       "typedRoutes": true,

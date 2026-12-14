@@ -116,6 +116,22 @@ jest.mock('react-native-maps', () => {
 
 jest.mock('react-native-qrcode-svg', () => 'QRCode');
 
+// Native video player: a fake player the tests can inspect, and a plain view
+jest.mock('expo-video', () => ({
+  useVideoPlayer: jest.fn((source: unknown, setup?: (p: any) => void) => {
+    const player = {
+      source,
+      status: 'readyToPlay',
+      play: jest.fn(),
+      pause: jest.fn(),
+      addListener: jest.fn(() => ({ remove: jest.fn() })),
+    };
+    setup?.(player);
+    return player;
+  }),
+  VideoView: 'VideoView',
+}));
+
 jest.mock('@react-native-community/datetimepicker', () => ({
   __esModule: true,
   default: 'DateTimePicker',
