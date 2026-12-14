@@ -76,7 +76,7 @@ function Player({ uri, onClose }: { uri: string; onClose: () => void }) {
         style={StyleSheet.absoluteFill}
         nativeControls
         contentFit="contain"
-        allowsFullscreen
+        fullscreenOptions={{ enable: true }}
       />
       {status === 'loading' && (
         <View style={styles.center} pointerEvents="none">
