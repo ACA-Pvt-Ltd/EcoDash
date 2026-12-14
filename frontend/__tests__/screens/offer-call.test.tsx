@@ -12,6 +12,7 @@ let mockParams: Record<string, unknown> = {};
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() },
   useLocalSearchParams: () => mockParams,
+  useFocusEffect: (cb: () => void) => require('react').useEffect(cb, [cb]),
 }));
 
 jest.mock('@/context/AuthContext', () => ({

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -10,12 +10,13 @@ import {
   Image,
   FlatList,
   Dimensions,
+  RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/context/AuthContext';
 import { API_URL, ENDPOINTS,  COLORS } from '@/constants/config';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useAppConfig } from '@/context/AppConfigContext';
 import { callPhone } from '@/utils/phone';
 import { pickupPreferenceLabel, formatDateTime } from '@/utils/labels';
@@ -56,6 +57,7 @@ export default function UserOfferDetailsScreen() {
   const [myRequest, setMyRequest] = useState<MyRequest | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeSlide, setActiveSlide] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
 
   const wt = wasteCategories.find(t => t.value === offer?.wasteType);
 
@@ -64,11 +66,36 @@ export default function UserOfferDetailsScreen() {
   if (offer?.images) offer.images.forEach(uri => mediaItems.push({ uri, isVideo: false }));
   if (offer?.video) mediaItems.push({ uri: offer.video, isVideo: true });
 
-  useEffect(() => {
-    if (offerId) loadData();
-  }, [offerId]);
+  // Opening another offer must not show the previous one while it loads
+  const [shownId, setShownId] = useState(offerId);
+  if (shownId !== offerId) {
+    setShownId(offerId);
+    setOffer(null);
+    setMyRequest(null);
+    setActiveSlide(0);
+    setLoading(true);
+  }
 
-  const loadData = async () => {
+  // This screen stays mounted between visits (hidden tab route), so reload
+  // every time it is shown: the offer or this collector's request may have changed.
+  useFocusEffect(
+    useCallback(() => {
+      if (!offerId) return;
+      let active = true;
+      loadData(() => active);
+      return () => { active = false; };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [offerId])
+  );
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    loadData();
+  };
+
+  // isActive lets a focus or offer change drop answers that arrive too late
+  const loadData = async (isActive: () => boolean = () => true) => {
+    const forId = offerId;
     try {
       const [offerRes, requestsRes] = await Promise.all([
         fetch(`${API_URL}${ENDPOINTS.COLLECTOR_USER_OFFERS}`, {
@@ -83,9 +110,10 @@ export default function UserOfferDetailsScreen() {
         offerRes.json(),
         requestsRes.json(),
       ]);
+      if (!isActive()) return;
 
       if (offerData.success) {
-        const found = offerData.data?.find((o: UserWasteOffer) => o._id === offerId);
+        const found = offerData.data?.find((o: UserWasteOffer) => o._id === forId);
         if (found) setOffer(found);
         else { Alert.alert('Error', 'Offer not found'); router.push('/(collector-tabs)/user-offers' as any); }
       }
@@ -93,14 +121,14 @@ export default function UserOfferDetailsScreen() {
       if (requestsData.success) {
         const existing = requestsData.data?.find((r: MyRequest) => {
           const id = typeof r.userOffer === 'string' ? r.userOffer : r.userOffer?._id;
-          return id === offerId;
+          return id === forId;
         });
         setMyRequest(existing || null);
       }
     } catch {
-      Alert.alert('Error', 'Failed to load offer details.');
+      if (isActive()) Alert.alert('Error', 'Failed to load offer details.');
     } finally {
-      setLoading(false);
+      if (isActive()) { setLoading(false); setRefreshing(false); }
     }
   };
 
@@ -197,7 +225,12 @@ export default function UserOfferDetailsScreen() {
       </View>
 
       {/* Scrollable content */}
-      <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 110 }}>
+      <ScrollView
+        style={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 110 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.primary]} />}
+      >
 
         {/* Image Carousel */}
         <View style={styles.carouselWrap}>

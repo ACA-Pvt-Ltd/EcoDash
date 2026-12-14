@@ -1,0 +1,84 @@
+import React from 'react';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
+import OfferDetailsScreen from '@/app/(tabs)/offer-details';
+import { fetchResponse } from '../setup/apiMock';
+
+let mockParams: Record<string, unknown> = {};
+let mockRefocus: (() => void) | null = null;
+
+jest.mock('expo-router', () => {
+  const { useEffect } = require('react');
+  return {
+    router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() },
+    useLocalSearchParams: () => mockParams,
+    // Runs on mount like the real hook; mockRefocus simulates coming back to the screen
+    useFocusEffect: (cb: () => void | (() => void)) => {
+      mockRefocus = () => { cb(); };
+      useEffect(cb, [cb]);
+    },
+  };
+});
+
+jest.mock('@/context/AuthContext', () => ({
+  useAuth: () => ({ token: 'test-token', user: { _id: 'u1', role: 'user' } }),
+}));
+
+jest.mock('@/context/AppConfigContext', () => ({
+  useAppConfig: () => ({
+    wasteCategories: [{ label: 'Plastic', value: 'Plastic', icon: '♻️', color: '#4ECDC4' }],
+  }),
+}));
+
+const OFFER_ID = 'offer-1';
+
+const offer = (status: string) => ({
+  _id: OFFER_ID,
+  wasteType: 'Plastic',
+  quantity: { value: 2, unit: 'kg' },
+  expectedPrice: 100,
+  location: { address: '1 Main St', city: 'Colombo' },
+  status,
+  availableFrom: '2026-12-01T09:00:00Z',
+  createdAt: '2026-12-01T00:00:00Z',
+});
+
+const pendingRequest = {
+  _id: 'req-1',
+  userOffer: { _id: OFFER_ID },
+  collector: { _id: 'c1', name: 'Green Recyclers' },
+  proposedPrice: 90,
+  offeredPrice: 90,
+  status: 'pending',
+  createdAt: '2026-12-02T00:00:00Z',
+};
+
+const serve = (status: string, requests: unknown[]) =>
+  (global.fetch as jest.Mock).mockImplementation((url: string) =>
+    fetchResponse({
+      success: true,
+      data: String(url).includes('purchase-requests') ? requests : [offer(status)],
+    })
+  );
+
+describe('User offer details', () => {
+  beforeEach(() => {
+    mockParams = { id: OFFER_ID };
+    mockRefocus = null;
+  });
+
+  it('shows a request that arrived while the screen was away, without reopening the app', async () => {
+    serve('available', []);
+    render(<OfferDetailsScreen />);
+    await waitFor(() => expect(screen.getByText('Purchase Requests (0)')).toBeTruthy());
+    expect(screen.queryByText('Accept')).toBeNull();
+
+    // A collector sends a request; the user comes back to the same offer
+    serve('pending', [pendingRequest]);
+    await act(async () => { mockRefocus!(); });
+
+    await waitFor(() => expect(screen.getByText('Purchase Requests (1)')).toBeTruthy());
+    expect(screen.getAllByText('PENDING').length).toBe(2); // offer badge + request badge
+    expect(screen.getByText('Accept')).toBeTruthy();
+    expect(screen.getByText('Reject')).toBeTruthy();
+  });
+});
