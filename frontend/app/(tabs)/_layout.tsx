@@ -165,12 +165,6 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="my-offers"
-        options={{
-          href: null, // This hides it from the tab bar
-        }}
-      />
-      <Tabs.Screen
         name="requests"
         options={{
           href: null, // This hides it from the tab bar
