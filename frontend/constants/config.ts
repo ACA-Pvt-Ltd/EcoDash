@@ -36,6 +36,7 @@ export const ENDPOINTS = {
   // User Waste Offers (User-to-Collector marketplace)
   USER_OFFERS: '/users/offers', // Get user's offers
   USER_CREATE_OFFER: '/users/offers', // Create new waste offer
+  USER_OFFER_MEDIA_SIGNATURE: '/users/offers/media-signature', // Signed fields to upload offer media to Cloudinary
   USER_DELETE_OFFER: (id: string) => `/users/offers/${id}`, // Delete offer
   USER_PURCHASE_REQUESTS: '/users/purchase-requests', // Get purchase requests from collectors
   USER_RESPOND_REQUEST: (id: string) => `/users/purchase-requests/${id}`, // Accept/reject request
@@ -52,6 +53,7 @@ export const ENDPOINTS = {
   COLLECTOR_PROFILE: '/collectors/profile',
   COLLECTOR_OFFERS: '/collectors/offers', // Manage waste offers
   COLLECTOR_CREATE_OFFER: '/collectors/offers', // Create new offer
+  COLLECTOR_OFFER_MEDIA_SIGNATURE: '/collectors/offers/media-signature', // Signed fields to upload offer media to Cloudinary
   COLLECTOR_PURCHASE_REQUESTS: '/collectors/purchase-requests', // View purchase requests
   COLLECTOR_ACCEPT_PURCHASE: (id: string) => `/collectors/purchase-requests/${id}/accept`,
   COLLECTOR_REJECT_PURCHASE: (id: string) => `/collectors/purchase-requests/${id}/reject`,

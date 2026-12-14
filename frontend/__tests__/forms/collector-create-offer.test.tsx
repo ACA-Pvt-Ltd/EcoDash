@@ -5,6 +5,14 @@ import CollectorOffersScreen from '@/app/(collector-tabs)/offers';
 import api from '@/services/api';
 import { MEDIA_UPLOAD_TIMEOUT_MS } from '@/constants/config';
 import { apiHttpError, apiNetworkError } from '../setup/apiMock';
+import { MediaUploadError, uploadOfferMedia } from '@/services/offerMedia';
+
+jest.mock('@/services/offerMedia', () => ({
+  ...jest.requireActual('@/services/offerMedia'),
+  uploadOfferMedia: jest.fn(),
+}));
+
+const mockedUpload = uploadOfferMedia as jest.Mock;
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), setParams: jest.fn() },
@@ -34,16 +42,51 @@ const openFormAndSubmit = async () => {
 describe('Collector creates an offer', () => {
   beforeEach(() => {
     mockedApi.get.mockResolvedValue({ success: true, data: [] });
+    // Photos and video are already on Cloudinary; the offer gets their links
+    mockedUpload.mockResolvedValue({
+      imageUrls: ['https://res.cloudinary.com/demo/image/upload/v1/ecodash/offers/images/p.jpg'],
+      videoUrl: 'https://res.cloudinary.com/demo/video/upload/v1/ecodash/offers/videos/v.mp4',
+    });
   });
 
-  it('gives the upload time to reach Cloudinary instead of the usual 10 seconds', async () => {
+  it('sends the offer with the links of the files it uploaded to Cloudinary', async () => {
     mockedApi.post.mockResolvedValue({ success: true, data: {} });
     await openFormAndSubmit();
 
     await waitFor(() => expect(mockedApi.post).toHaveBeenCalled());
-    const [, , options] = mockedApi.post.mock.calls[0];
+    expect(mockedUpload).toHaveBeenCalledWith(expect.objectContaining({
+      signatureEndpoint: '/collectors/offers/media-signature',
+    }));
+    const [path, body] = mockedApi.post.mock.calls[0];
+    expect(path).toBe('/collectors/offers');
+    expect(body).toEqual({
+      wasteType: 'Plastic',
+      quantity: '5',
+      minPricePerKg: '0',
+      imageUrls: ['https://res.cloudinary.com/demo/image/upload/v1/ecodash/offers/images/p.jpg'],
+      videoUrl: 'https://res.cloudinary.com/demo/video/upload/v1/ecodash/offers/videos/v.mp4',
+    });
+  });
+
+  it('sends the files with the offer, with a long timeout, to a server without direct uploads', async () => {
+    mockedUpload.mockResolvedValue(null);
+    mockedApi.post.mockResolvedValue({ success: true, data: {} });
+    await openFormAndSubmit();
+
+    await waitFor(() => expect(mockedApi.post).toHaveBeenCalled());
+    const [, body, options] = mockedApi.post.mock.calls[0];
+    expect(body).toBeInstanceOf(FormData);
     expect(options.timeout).toBe(MEDIA_UPLOAD_TIMEOUT_MS);
-    expect(MEDIA_UPLOAD_TIMEOUT_MS).toBeGreaterThanOrEqual(60_000);
+  });
+
+  it('explains an upload problem and does not create the offer', async () => {
+    mockedUpload.mockRejectedValue(new MediaUploadError("Couldn't upload the video: Video format avi not allowed"));
+    await openFormAndSubmit();
+
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith(
+      'Upload failed', "Couldn't upload the video: Video format avi not allowed"
+    ));
+    expect(mockedApi.post).not.toHaveBeenCalled();
   });
 
   it('says the offer may exist, and reloads the list, when no answer came back', async () => {
@@ -59,7 +102,8 @@ describe('Collector creates an offer', () => {
     expect(offerLoads.length).toBe(2);
   });
 
-  it('says the files are too large when Vercel refuses the upload, without suggesting it was created', async () => {
+  it('says the files are too large when an old server refuses the upload, without suggesting it was created', async () => {
+    mockedUpload.mockResolvedValue(null);
     mockedApi.post.mockImplementation(() =>
       Promise.reject('Request Entity Too Large\n\nFUNCTION_PAYLOAD_TOO_LARGE\n')
     );
