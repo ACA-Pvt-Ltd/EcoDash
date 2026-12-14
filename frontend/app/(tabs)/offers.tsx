@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
   tabActive: { borderBottomWidth: 2, borderBottomColor: COLORS.primary },
   tabText: { fontSize: 13, color: '#95A5A6', fontWeight: '600' },
   tabTextActive: { color: COLORS.primary },
-  listContent: { padding: 16, backgroundColor: '#F5F6FA' },
+  listContent: { flexGrow: 1, padding: 16, backgroundColor: '#F5F6FA' },
   row: { justifyContent: 'space-between', marginBottom: 16 },
   card: {
     width: CARD_WIDTH,

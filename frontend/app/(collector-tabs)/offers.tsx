@@ -633,7 +633,7 @@ const styles = StyleSheet.create({
   tabText: { fontSize: 14, color: '#95A5A6', fontWeight: '500' },
   activeTabText: { color: COLORS.primary, fontWeight: '700' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F5F6FA' },
-  listContent: { padding: 16, backgroundColor: '#F5F6FA' },
+  listContent: { flexGrow: 1, padding: 16, backgroundColor: '#F5F6FA' },
   row: { justifyContent: 'space-between', marginBottom: 16 },
   // Offer card
   card: {
@@ -678,7 +678,7 @@ const styles = StyleSheet.create({
   },
   viewBtnText: { color: '#fff', fontWeight: '700', fontSize: 12 },
   // Requests list
-  requestListContent: { padding: 16, backgroundColor: '#F5F6FA' },
+  requestListContent: { flexGrow: 1, padding: 16, backgroundColor: '#F5F6FA' },
   requestCard: {
     backgroundColor: '#fff',
     borderRadius: 12,
