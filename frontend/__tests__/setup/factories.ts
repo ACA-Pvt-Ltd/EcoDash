@@ -76,12 +76,14 @@ export const makePurchaseRequest = (overrides: Record<string, any> = {}) => ({
   ...overrides,
 });
 
+/** Shaped like the backend Reward model (stockAvailable: null means unlimited). */
 export const makeReward = (overrides: Record<string, any> = {}) => ({
   _id: 'reward-1',
-  name: 'Grocery Voucher',
+  title: 'Grocery Voucher',
   description: 'LKR 500 off',
-  pointsCost: 100,
-  quantity: 5,
+  pointsRequired: 100,
+  stockAvailable: 5,
+  vendor: { _id: 'vendor-1', name: 'EcoMart' },
   isActive: true,
   ...overrides,
 });

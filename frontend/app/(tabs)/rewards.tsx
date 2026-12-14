@@ -14,9 +14,23 @@ import api from '@/services/api';
 import { ENDPOINTS, COLORS } from '@/constants/config';
 import { useTranslation } from '@/context/LanguageContext';
 
+// GET /users/rewards answers { affordable, comingSoon, userPoints }, with each reward
+// shaped like the Reward model (title, pointsRequired, stockAvailable: null = unlimited).
+export function rewardsFromResponse(data: any): any[] {
+  if (Array.isArray(data)) return data;
+  if (!data || typeof data !== 'object') return [];
+  return [
+    ...(Array.isArray(data.affordable) ? data.affordable : []),
+    ...(Array.isArray(data.comingSoon) ? data.comingSoon : []),
+  ];
+}
+
+const inStock = (reward: any) => reward.stockAvailable == null || reward.stockAvailable > 0;
+
 export default function RewardsScreen() {
   const { t } = useTranslation();
-  const { user } = useAuth();
+  const { user, updateUser } = useAuth();
+  const [points, setPoints] = useState<number>(user?.points || 0);
   const [rewards, setRewards] = useState<any[]>([]);
   const [redemptions, setRedemptions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -34,8 +48,9 @@ export default function RewardsScreen() {
         api.get(ENDPOINTS.REDEMPTIONS),
       ]);
 
-      if (rewardsRes.success && Array.isArray(rewardsRes.data)) {
-        setRewards(rewardsRes.data);
+      if (rewardsRes.success) {
+        setRewards(rewardsFromResponse(rewardsRes.data));
+        if (typeof rewardsRes.data?.userPoints === 'number') setPoints(rewardsRes.data.userPoints);
       } else {
         setRewards([]);
       }
@@ -61,17 +76,17 @@ export default function RewardsScreen() {
   };
 
   const handleRedeem = async (reward: any) => {
-    if ((user?.points || 0) < reward.pointsCost) {
+    if (points < reward.pointsRequired) {
       Alert.alert(
         'Insufficient Points',
-        `You need ${reward.pointsCost - (user?.points || 0)} more points to redeem this reward.`
+        `You need ${reward.pointsRequired - points} more points to redeem this reward.`
       );
       return;
     }
 
     Alert.alert(
       'Confirm Redemption',
-      `Redeem ${reward.name} for ${reward.pointsCost} points?`,
+      `Redeem ${reward.title} for ${reward.pointsRequired} points?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -83,11 +98,18 @@ export default function RewardsScreen() {
               });
 
               if (response.success) {
+                const remaining = response.data?.remainingPoints;
+                if (typeof remaining === 'number') {
+                  setPoints(remaining);
+                  updateUser?.({ points: remaining });
+                }
                 Alert.alert(
                   'Success!',
-                  `You've redeemed ${reward.name}! Your redemption code is: ${response.data.redemptionCode}`
+                  `You've redeemed ${reward.title}! Your redemption code is: ${response.data?.redemption?.redemptionCode}`
                 );
                 fetchData();
+              } else {
+                Alert.alert('Error', response.message || 'Failed to redeem reward');
               }
             } catch (error: any) {
               Alert.alert('Error', error.response?.data?.message || 'Failed to redeem reward');
@@ -112,7 +134,7 @@ export default function RewardsScreen() {
         <Text style={styles.headerTitle}>{t('screens.rewards')}</Text>
         <View style={styles.pointsDisplay}>
           <Text style={styles.pointsLabel}>Your Points</Text>
-          <Text style={styles.pointsValue}>{user?.points || 0}</Text>
+          <Text style={styles.pointsValue}>{points}</Text>
         </View>
       </View>
 
@@ -149,25 +171,28 @@ export default function RewardsScreen() {
               </View>
             ) : (
               rewards.map((reward) => {
-                const canAfford = (user?.points || 0) >= reward.pointsCost;
-                const isAvailable = reward.quantityAvailable > 0;
+                const canAfford = points >= reward.pointsRequired;
+                const isAvailable = inStock(reward);
 
                 return (
                   <View key={reward._id} style={styles.rewardCard}>
                   <View style={styles.rewardIcon}>
                     <Text style={styles.rewardEmoji}>🎁</Text>
                   </View>
-                  <Text style={styles.rewardName}>{reward.name}</Text>
+                  <Text style={styles.rewardName}>{reward.title}</Text>
+                  {reward.vendor?.name ? (
+                    <Text style={styles.rewardVendor}>{reward.vendor.name}</Text>
+                  ) : null}
                   <Text style={styles.rewardDescription} numberOfLines={2}>
                     {reward.description}
                   </Text>
                   <View style={styles.rewardFooter}>
                     <View style={styles.pointsBadge}>
-                      <Text style={styles.pointsBadgeText}>{reward.pointsCost} pts</Text>
+                      <Text style={styles.pointsBadgeText}>{reward.pointsRequired} pts</Text>
                     </View>
-                    <Text style={styles.quantityText}>
-                      {reward.quantityAvailable} left
-                    </Text>
+                    {reward.stockAvailable != null && (
+                      <Text style={styles.quantityText}>{reward.stockAvailable} left</Text>
+                    )}
                   </View>
                   <TouchableOpacity
                     style={[
@@ -207,15 +232,20 @@ export default function RewardsScreen() {
               redemptions.map((redemption) => (
                 <View key={redemption._id} style={styles.historyCard}>
                   <View style={styles.historyHeader}>
-                    <Text style={styles.historyRewardName}>{redemption.reward?.name}</Text>
+                    <Text style={styles.historyRewardName}>{redemption.reward?.title}</Text>
                     <View
                       style={[
                         styles.statusBadge,
                         redemption.status === 'used' && styles.statusBadgeUsed,
+                        redemption.status === 'expired' && styles.statusBadgeExpired,
                       ]}
                     >
                       <Text style={styles.statusBadgeText}>
-                        {redemption.status === 'used' ? '✓ Used' : '⏳ Pending'}
+                        {redemption.status === 'used'
+                          ? '✓ Used'
+                          : redemption.status === 'expired'
+                          ? 'Expired'
+                          : 'Ready to use'}
                       </Text>
                     </View>
                   </View>
@@ -224,7 +254,7 @@ export default function RewardsScreen() {
                     <Text style={styles.codeValue}>{redemption.redemptionCode}</Text>
                   </View>
                   <Text style={styles.historyDate}>
-                    Redeemed on {new Date(redemption.redeemedAt).toLocaleDateString()}
+                    Redeemed on {new Date(redemption.createdAt).toLocaleDateString()}
                   </Text>
                   {redemption.usedAt && (
                     <Text style={styles.historyDate}>
@@ -335,6 +365,12 @@ const styles = StyleSheet.create({
     marginBottom: 5,
     textAlign: 'center',
   },
+  rewardVendor: {
+    fontSize: 13,
+    color: COLORS.gray,
+    textAlign: 'center',
+    marginBottom: 5,
+  },
   rewardDescription: {
     fontSize: 14,
     color: COLORS.gray,
@@ -432,6 +468,9 @@ const styles = StyleSheet.create({
   },
   statusBadgeUsed: {
     backgroundColor: '#E8F5E9',
+  },
+  statusBadgeExpired: {
+    backgroundColor: '#EEEEEE',
   },
   statusBadgeText: {
     fontSize: 12,
