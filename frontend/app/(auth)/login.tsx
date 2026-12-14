@@ -89,7 +89,7 @@ export default function LoginScreen() {
       <View style={[styles.languageBar, { paddingTop: insets.top + 8 }]}>
         <LanguagePills />
       </View>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
           <Text style={styles.icon}>♻️</Text>
           <Text style={styles.title}>EcoDash</Text>

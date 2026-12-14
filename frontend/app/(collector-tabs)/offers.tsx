@@ -493,7 +493,7 @@ export default function CollectorOffersScreen() {
               </View>
             )}
 
-            <ScrollView style={styles.modalForm}>
+            <ScrollView keyboardShouldPersistTaps="handled" style={styles.modalForm}>
               <Text style={styles.label}>Waste Type *</Text>
               <View style={styles.wasteTypeGrid}>
                 {wasteCategories.map((type) => (

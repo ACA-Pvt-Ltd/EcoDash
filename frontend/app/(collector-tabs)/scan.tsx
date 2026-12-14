@@ -236,7 +236,7 @@ export default function ScanQRScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <StatusBar barStyle="light-content" backgroundColor={COLORS.primary} />
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollContent}>
         {/* Header */}
         <View style={styles.header}>
           <Text style={styles.title}>{t('screens.scanCollect')}</Text>
@@ -436,7 +436,7 @@ export default function ScanQRScreen() {
               </View>
             )}
 
-            <ScrollView style={styles.modalBody}>
+            <ScrollView keyboardShouldPersistTaps="handled" style={styles.modalBody}>
               {/* Waste Type Selection */}
               <Text style={styles.modalSectionTitle}>Select Waste Type</Text>
               <View style={styles.wasteTypeGrid}>

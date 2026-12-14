@@ -216,7 +216,7 @@ export default function VendorOfferDetailsScreen() {
         <View style={{ width: 26 }} />
       </View>
 
-      <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 110 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={styles.scroll} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 110 }}>
 
         {/* Image Carousel */}
         <View style={styles.carouselWrap}>

@@ -109,7 +109,7 @@ export default function CreatePurchaseRequestScreen() {
         <View style={{ width: 24 }} />
       </View>
 
-      <ScrollView style={styles.scrollView}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={styles.scrollView}>
         <View style={styles.section}>
           <Text style={styles.infoText}>
             Send a purchase request to the user with your price offer and preferred pickup time.
