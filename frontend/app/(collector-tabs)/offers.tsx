@@ -127,7 +127,7 @@ export default function CollectorOffersScreen() {
     if (!hasPermission) return;
 
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ['images'],
       allowsMultipleSelection: true,
       selectionLimit: maxOfferImages - images.length,
       quality: 0.8,
@@ -149,7 +149,7 @@ export default function CollectorOffersScreen() {
     if (!hasPermission) return;
 
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Videos,
+      mediaTypes: ['videos'],
       allowsMultipleSelection: false,
       videoMaxDuration: 60,
       quality: 1,
