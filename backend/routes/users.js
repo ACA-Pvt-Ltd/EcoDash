@@ -21,8 +21,13 @@ const {
 const { protect, authorize } = require('../middleware/auth');
 const { offerMediaUpload } = require('../middleware/upload');
 
-// All routes are protected and only for users
+// All routes are protected
 router.use(protect);
+
+// The leaderboard (names, photos, points and totals only) is shown on every role's profile
+router.get('/leaderboard', getLeaderboard);
+
+// Everything below is only for users
 router.use(authorize('user'));
 
 router.get('/dashboard', getDashboard);
@@ -33,7 +38,6 @@ router.post('/rewards/:rewardId/redeem', redeemReward);
 router.get('/redemptions', getMyRedemptions);
 router.get('/challenges', getActiveChallenges);
 router.post('/challenges/:challengeId/join', joinChallenge);
-router.get('/leaderboard', getLeaderboard);
 router.get('/badges', getMyBadges);
 
 // User-to-Collector waste marketplace routes
