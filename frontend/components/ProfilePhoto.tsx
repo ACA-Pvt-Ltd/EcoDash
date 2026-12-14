@@ -91,7 +91,7 @@ export default function ProfilePhoto({ size = 80, style }: { size?: number; styl
       return;
     }
     const options: ImagePicker.ImagePickerOptions = {
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ['images'],
       allowsEditing: true,
       aspect: [1, 1],
       quality: 0.7,
