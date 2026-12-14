@@ -8,14 +8,13 @@ import {
   TouchableOpacity,
   Alert,
   ActivityIndicator,
-  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/context/AuthContext';
 import { API_URL, ENDPOINTS, COLORS } from '@/constants/config';
 import { router, useLocalSearchParams } from 'expo-router';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import DateTimeField from '@/components/DateTimeField';
 
 export default function CreatePurchaseRequestScreen() {
   const { token } = useAuth();
@@ -26,7 +25,6 @@ export default function CreatePurchaseRequestScreen() {
   const [offeredPrice, setOfferedPrice] = useState('');
   const [message, setMessage] = useState('');
   const [proposedPickupTime, setProposedPickupTime] = useState(new Date());
-  const [showTimePicker, setShowTimePicker] = useState(false);
 
   const handleCreateRequest = async () => {
     // Number.isFinite rejects NaN and Infinity, which `<= 0` alone lets through:
@@ -131,9 +129,12 @@ export default function CreatePurchaseRequestScreen() {
           <Text style={styles.sectionTitle}>
             Proposed Pickup Time <Text style={styles.required}>*</Text>
           </Text>
-          <TouchableOpacity
+          <DateTimeField
+            value={proposedPickupTime}
+            onChange={setProposedPickupTime}
+            minimumDate={new Date()}
             style={styles.dateButton}
-            onPress={() => setShowTimePicker(true)}
+            testID="proposed-pickup-time"
           >
             <Ionicons name="calendar-outline" size={24} color="#2ECC71" />
             <View style={{ flex: 1, marginLeft: 12 }}>
@@ -146,22 +147,7 @@ export default function CreatePurchaseRequestScreen() {
                 })}
               </Text>
             </View>
-          </TouchableOpacity>
-
-          {showTimePicker && (
-            <DateTimePicker
-              value={proposedPickupTime}
-              mode="datetime"
-              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-              minimumDate={new Date()}
-              onChange={(event, selectedDate) => {
-                setShowTimePicker(false);
-                if (event.type === 'set' && selectedDate) {
-                  setProposedPickupTime(selectedDate);
-                }
-              }}
-            />
-          )}
+          </DateTimeField>
         </View>
 
         {/* Message to User */}

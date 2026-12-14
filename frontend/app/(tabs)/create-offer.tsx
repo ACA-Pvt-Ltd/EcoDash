@@ -8,7 +8,6 @@ import {
   TouchableOpacity,
   Alert,
   ActivityIndicator,
-  Platform,
   Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,7 +17,7 @@ import { useAuth } from '@/context/AuthContext';
 import { API_URL, ENDPOINTS, COLORS } from '@/constants/config';
 import { useAppConfig } from '@/context/AppConfigContext';
 import { router } from 'expo-router';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import DateTimeField from '@/components/DateTimeField';
 
 interface MediaAsset {
   uri: string;
@@ -43,8 +42,6 @@ export default function CreateOfferScreen() {
   const [pickupPreference, setPickupPreference] = useState('anytime');
   const [availableFrom, setAvailableFrom] = useState(new Date());
   const [availableUntil, setAvailableUntil] = useState<Date | null>(null);
-  const [showFromPicker, setShowFromPicker] = useState(false);
-  const [showUntilPicker, setShowUntilPicker] = useState(false);
 
   // Media state
   const [images, setImages] = useState<MediaAsset[]>([]);
@@ -399,35 +396,26 @@ export default function CreateOfferScreen() {
           <Text style={styles.sectionTitle}>Availability</Text>
 
           <Text style={styles.label}>Available From</Text>
-          <TouchableOpacity
+          <DateTimeField
+            value={availableFrom}
+            onChange={setAvailableFrom}
             style={styles.dateButton}
-            onPress={() => setShowFromPicker(true)}
+            testID="available-from"
           >
             <Ionicons name="calendar-outline" size={20} color="#2ECC71" />
             <Text style={styles.dateText}>
               {availableFrom.toLocaleDateString()}{' '}
               {availableFrom.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </Text>
-          </TouchableOpacity>
-
-          {showFromPicker && (
-            <DateTimePicker
-              value={availableFrom}
-              mode="datetime"
-              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-              onChange={(event, selectedDate) => {
-                setShowFromPicker(false);
-                if (event.type === 'set' && selectedDate) {
-                  setAvailableFrom(selectedDate);
-                }
-              }}
-            />
-          )}
+          </DateTimeField>
 
           <Text style={[styles.label, { marginTop: 16 }]}>Available Until (Optional)</Text>
-          <TouchableOpacity
+          <DateTimeField
+            value={availableUntil}
+            onChange={setAvailableUntil}
+            minimumDate={availableFrom}
             style={styles.dateButton}
-            onPress={() => setShowUntilPicker(true)}
+            testID="available-until"
           >
             <Ionicons name="calendar-outline" size={20} color="#2ECC71" />
             <Text style={styles.dateText}>
@@ -435,21 +423,7 @@ export default function CreateOfferScreen() {
                 ? `${availableUntil.toLocaleDateString()} ${availableUntil.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
                 : 'No end date'}
             </Text>
-          </TouchableOpacity>
-
-          {showUntilPicker && (
-            <DateTimePicker
-              value={availableUntil || new Date()}
-              mode="datetime"
-              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-              onChange={(event, selectedDate) => {
-                setShowUntilPicker(false);
-                if (event.type === 'set' && selectedDate) {
-                  setAvailableUntil(selectedDate);
-                }
-              }}
-            />
-          )}
+          </DateTimeField>
 
           {availableUntil && (
             <TouchableOpacity

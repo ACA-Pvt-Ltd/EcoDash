@@ -115,7 +115,11 @@ jest.mock('react-native-maps', () => {
 
 jest.mock('react-native-qrcode-svg', () => 'QRCode');
 
-jest.mock('@react-native-community/datetimepicker', () => 'DateTimePicker');
+jest.mock('@react-native-community/datetimepicker', () => ({
+  __esModule: true,
+  default: 'DateTimePicker',
+  DateTimePickerAndroid: { open: jest.fn(), dismiss: jest.fn() },
+}));
 
 // ---------------------------------------------------------------- react-native bits
 // Screens defer state into runAfterInteractions; run it synchronously so tests
