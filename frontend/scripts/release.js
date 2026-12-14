@@ -62,6 +62,28 @@ function buildNotes({ version, versionCode, date, sha256, sizeMB, intro, changes
   return lines.join('\n') + '\n';
 }
 
+const FLAGS = { '--dry-run': 'dryRun', '--no-publish': 'noPublish', '--skip-build': 'skipBuild', '--no-changelog': 'noChangelog' };
+
+function parseArgs(argv) {
+  const opts = { bump: undefined, notesFile: null, dryRun: false, noPublish: false, skipBuild: false, noChangelog: false };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--notes-file') {
+      opts.notesFile = argv[++i];
+      if (!opts.notesFile || opts.notesFile.startsWith('--')) throw new Error('--notes-file needs a path');
+    } else if (FLAGS[a]) {
+      opts[FLAGS[a]] = true;
+    } else if (a.startsWith('--')) {
+      throw new Error(`Unknown option ${a}`);
+    } else if (opts.bump) {
+      throw new Error(`Only one version or bump is allowed (got ${opts.bump} and ${a})`);
+    } else {
+      opts.bump = a;
+    }
+  }
+  return opts;
+}
+
 // ---------- shell helpers ----------
 
 const run = (cmd, args, opts = {}) =>
@@ -103,20 +125,17 @@ function ghEnv() {
 // ---------- main ----------
 
 function main() {
-  const args = process.argv.slice(2);
-  const flag = (f) => args.includes(f);
-  const notesIdx = args.indexOf('--notes-file');
-  const notesFile = notesIdx >= 0 ? args[notesIdx + 1] : null;
-  if (notesIdx >= 0 && !notesFile) fail('--notes-file needs a path');
-  const positional = args.filter((a, i) => !a.startsWith('--') && i !== notesIdx + 1);
-  const dryRun = flag('--dry-run');
-  const noPublish = flag('--no-publish');
-  const skipBuild = flag('--skip-build');
-  const noChangelog = flag('--no-changelog');
+  let opts;
+  try {
+    opts = parseArgs(process.argv.slice(2));
+  } catch (e) {
+    fail(e.message);
+  }
+  const { bump, notesFile, dryRun, noPublish, skipBuild, noChangelog } = opts;
 
   const appJson = JSON.parse(fs.readFileSync(APP_JSON, 'utf8'));
   const current = appJson.expo.version;
-  const version = skipBuild && !positional[0] ? current : bumpVersion(current, positional[0] || 'patch');
+  const version = skipBuild && !bump ? current : bumpVersion(current, bump || 'patch');
   const versionCode = versionCodeFor(version);
   const tag = `v${version}`;
   const slug = repoSlug();
@@ -223,4 +242,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { bumpVersion, versionCodeFor, buildNotes, parseVersion };
+module.exports = { bumpVersion, versionCodeFor, buildNotes, parseVersion, parseArgs };
