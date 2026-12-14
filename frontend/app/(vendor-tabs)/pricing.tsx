@@ -119,7 +119,7 @@ export default function PricingScreen() {
   }
 
   return (
-    <ScrollView style={styles.container}>
+    <ScrollView keyboardShouldPersistTaps="handled" style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.title}>{t('screens.pricingManagement')}</Text>
         <Text style={styles.subtitle}>Set purchase prices per kg</Text>

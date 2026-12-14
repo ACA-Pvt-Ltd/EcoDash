@@ -220,7 +220,7 @@ export default function CreateOfferScreen() {
         <View style={{ width: 24 }} />
       </View>
 
-      <ScrollView style={styles.scrollView}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={styles.scrollView}>
         {/* Waste Type Selection */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>

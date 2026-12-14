@@ -466,7 +466,7 @@ export default function MyPurchaseRequestsScreen() {
           </Text>
         </View>
       ) : (
-        <ScrollView
+        <ScrollView keyboardShouldPersistTaps="handled"
           style={styles.scrollView}
           refreshControl={
             <RefreshControl
