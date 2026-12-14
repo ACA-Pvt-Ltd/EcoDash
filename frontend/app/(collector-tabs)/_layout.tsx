@@ -11,6 +11,8 @@ export default function CollectorTabLayout() {
 
   return (
     <Tabs
+      // Back returns to the screen you came from (e.g. chat -> offer details), not always Home
+      backBehavior="history"
       screenOptions={{
         tabBarActiveTintColor: COLORS.primary,
         tabBarInactiveTintColor: COLORS.gray,
