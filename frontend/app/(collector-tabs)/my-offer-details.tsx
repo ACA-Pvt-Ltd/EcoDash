@@ -22,6 +22,7 @@ import api from '@/services/api';
 import { ENDPOINTS, COLORS, WASTE_TYPES } from '@/constants/config';
 import RatingModal from '@/components/RatingModal';
 import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
+import { useResetOnChange } from '@/hooks/useResetOnChange';
 import OfferVideoSlide from '@/components/OfferVideoSlide';
 
 const { width } = Dimensions.get('window');
@@ -91,6 +92,15 @@ export default function MyOfferDetailsScreen() {
   const carouselRef = useRef<FlatList>(null);
   const [ratingRequest, setRatingRequest] = useState<PurchaseRequest | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+
+  // Opening another offer must not show the previous one while it loads
+  useResetOnChange(offerId, () => {
+    setOffer(null);
+    setRequests([]);
+    setActiveSlide(0);
+    setRatingRequest(null);
+    setLoading(true);
+  });
 
   // This screen stays mounted between visits (hidden tab route), so reload
   // every time it is shown: vendors may have sent or cancelled requests meanwhile.

@@ -22,6 +22,7 @@ import RatingModal from '@/components/RatingModal';
 import PerformanceBadge from '@/components/PerformanceBadge';
 import { pickupPreferenceLabel, formatDateTime } from '@/utils/labels';
 import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
+import { useResetOnChange } from '@/hooks/useResetOnChange';
 import OfferVideoSlide from '@/components/OfferVideoSlide';
 
 const { width } = Dimensions.get('window');
@@ -116,14 +117,13 @@ export default function OfferDetailsScreen() {
   };
 
   // Opening another offer must not show the previous one while it loads
-  const [shownId, setShownId] = useState(id);
-  if (shownId !== id) {
-    setShownId(id);
+  useResetOnChange(id, () => {
     setOffer(null);
     setRequests([]);
     setActiveSlide(0);
+    setRatingRequest(null);
     setLoading(true);
-  }
+  });
 
   // This screen stays mounted between visits (hidden tab route), so reload
   // every time it is shown: a collector may have sent a request meanwhile.

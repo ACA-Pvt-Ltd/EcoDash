@@ -17,6 +17,7 @@ import { useAuth } from '@/context/AuthContext';
 import { API_URL, ENDPOINTS, COLORS } from '@/constants/config';
 import { router, useLocalSearchParams } from 'expo-router';
 import DateTimeField from '@/components/DateTimeField';
+import { useResetOnChange } from '@/hooks/useResetOnChange';
 
 /** The next full hour at least an hour from now, so the default isn't already past when sent. */
 export function defaultPickupTime(now = new Date()) {
@@ -34,6 +35,14 @@ export default function CreatePurchaseRequestScreen() {
   const [offeredPrice, setOfferedPrice] = useState('');
   const [message, setMessage] = useState('');
   const [proposedPickupTime, setProposedPickupTime] = useState(() => defaultPickupTime());
+
+  // The form stays mounted between offers: start fresh for each one instead
+  // of showing the price and message typed for the previous offer
+  useResetOnChange(offerId, () => {
+    setOfferedPrice('');
+    setMessage('');
+    setProposedPickupTime(defaultPickupTime());
+  });
 
   const handleCreateRequest = async () => {
     // Number.isFinite rejects NaN and Infinity, which `<= 0` alone lets through:

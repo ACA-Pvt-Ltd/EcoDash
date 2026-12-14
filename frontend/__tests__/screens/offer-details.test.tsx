@@ -93,6 +93,20 @@ describe('User offer details', () => {
     expect(screen.getByText('Accept')).toBeTruthy();
     expect(screen.getByText('Reject')).toBeTruthy();
   });
+
+  it('does not show the previous offer while another one loads', async () => {
+    serve('available', []);
+    const { rerender } = render(<OfferDetailsScreen />);
+    await waitFor(() => expect(screen.getByText('LKR 100')).toBeTruthy());
+
+    // Open a different offer; its data hasn't arrived yet
+    (global.fetch as jest.Mock).mockImplementation(() => new Promise(() => {}));
+    mockParams = { id: 'offer-2' };
+    rerender(<OfferDetailsScreen />);
+
+    expect(screen.queryByText('LKR 100')).toBeNull();
+    expect(screen.getByText('Offer Details')).toBeTruthy(); // the loading view's title
+  });
 });
 
 describe('Collector offer details', () => {
