@@ -27,3 +27,8 @@ export function formatDateTime(value?: string | number | Date | null): string {
   if (Number.isNaN(d.getTime())) return '—';
   return `${d.toLocaleDateString()}, ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
 }
+
+/** "1 pickup", "2 pickups". */
+export function countLabel(n: number, singular: string, plural = `${singular}s`): string {
+  return `${n} ${n === 1 ? singular : plural}`;
+}
