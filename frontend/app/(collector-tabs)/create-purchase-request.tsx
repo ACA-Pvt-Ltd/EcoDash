@@ -16,6 +16,13 @@ import { API_URL, ENDPOINTS, COLORS } from '@/constants/config';
 import { router, useLocalSearchParams } from 'expo-router';
 import DateTimeField from '@/components/DateTimeField';
 
+/** The next full hour at least an hour from now, so the default isn't already past when sent. */
+export function defaultPickupTime(now = new Date()) {
+  const d = new Date(now);
+  d.setHours(d.getHours() + 2, 0, 0, 0);
+  return d;
+}
+
 export default function CreatePurchaseRequestScreen() {
   const { token } = useAuth();
   const { offerId } = useLocalSearchParams();
@@ -24,7 +31,7 @@ export default function CreatePurchaseRequestScreen() {
   // Form state
   const [offeredPrice, setOfferedPrice] = useState('');
   const [message, setMessage] = useState('');
-  const [proposedPickupTime, setProposedPickupTime] = useState(new Date());
+  const [proposedPickupTime, setProposedPickupTime] = useState(() => defaultPickupTime());
 
   const handleCreateRequest = async () => {
     // Number.isFinite rejects NaN and Infinity, which `<= 0` alone lets through:
@@ -33,6 +40,11 @@ export default function CreatePurchaseRequestScreen() {
     const price = parseFloat(offeredPrice);
     if (!offeredPrice || !Number.isFinite(price) || price <= 0) {
       Alert.alert('Error', 'Please enter a valid price offer');
+      return;
+    }
+
+    if (proposedPickupTime.getTime() <= Date.now()) {
+      Alert.alert('Error', 'Please choose a pickup time in the future');
       return;
     }
 
