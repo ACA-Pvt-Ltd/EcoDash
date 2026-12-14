@@ -1,6 +1,8 @@
 import React from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import OfferDetailsScreen from '@/app/(tabs)/offer-details';
+import CollectorOfferDetailsScreen from '@/app/(collector-tabs)/user-offer-details';
 import { fetchResponse } from '../setup/apiMock';
 
 let mockParams: Record<string, unknown> = {};
@@ -80,5 +82,30 @@ describe('User offer details', () => {
     expect(screen.getAllByText('PENDING').length).toBe(2); // offer badge + request badge
     expect(screen.getByText('Accept')).toBeTruthy();
     expect(screen.getByText('Reject')).toBeTruthy();
+  });
+});
+
+describe('Collector offer details', () => {
+  beforeEach(() => {
+    mockParams = { offerId: OFFER_ID };
+    mockRefocus = null;
+  });
+
+  it('keeps showing an offer after this collector requested it and it left the browse list', async () => {
+    const seller = { _id: 'u1', name: 'Avi', phone: '0771234567' };
+    (global.fetch as jest.Mock).mockImplementation((url: string) =>
+      fetchResponse({
+        success: true,
+        data: String(url).includes('user-purchase-requests')
+          ? [{ _id: 'req-1', userOffer: offer('pending'), user: seller, status: 'pending' }]
+          : [], // browse lists available offers only
+      })
+    );
+
+    render(<CollectorOfferDetailsScreen />);
+
+    await waitFor(() => expect(screen.getByLabelText('Chat with Avi')).toBeTruthy());
+    expect(screen.getByText('LKR 100')).toBeTruthy();
+    expect(Alert.alert).not.toHaveBeenCalledWith('Error', 'Offer not found');
   });
 });

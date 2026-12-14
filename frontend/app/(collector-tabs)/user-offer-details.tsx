@@ -44,7 +44,9 @@ interface UserWasteOffer {
 
 interface MyRequest {
   _id: string;
-  userOffer: string | { _id: string };
+  /** The full offer once populated by the API */
+  userOffer: string | (Omit<UserWasteOffer, 'user'> & { user?: unknown });
+  user?: UserWasteOffer['user'];
   status: string;
 }
 
@@ -112,18 +114,24 @@ export default function UserOfferDetailsScreen() {
       ]);
       if (!isActive()) return;
 
+      const existing: MyRequest | undefined = requestsData.success
+        ? requestsData.data?.find((r: MyRequest) => {
+            const id = typeof r.userOffer === 'string' ? r.userOffer : r.userOffer?._id;
+            return id === forId;
+          })
+        : undefined;
+      if (requestsData.success) setMyRequest(existing || null);
+
       if (offerData.success) {
-        const found = offerData.data?.find((o: UserWasteOffer) => o._id === forId);
+        // Browse only lists available offers. Once this collector has sent a
+        // request the offer is pending, so show it from the request instead.
+        const found: UserWasteOffer | undefined =
+          offerData.data?.find((o: UserWasteOffer) => o._id === forId) ??
+          (existing && typeof existing.userOffer === 'object' && existing.user
+            ? { ...existing.userOffer, user: existing.user }
+            : undefined);
         if (found) setOffer(found);
         else { Alert.alert('Error', 'Offer not found'); router.push('/(collector-tabs)/user-offers' as any); }
-      }
-
-      if (requestsData.success) {
-        const existing = requestsData.data?.find((r: MyRequest) => {
-          const id = typeof r.userOffer === 'string' ? r.userOffer : r.userOffer?._id;
-          return id === forId;
-        });
-        setMyRequest(existing || null);
       }
     } catch {
       if (isActive()) Alert.alert('Error', 'Failed to load offer details.');
