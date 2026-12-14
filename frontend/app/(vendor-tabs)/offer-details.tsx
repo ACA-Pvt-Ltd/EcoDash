@@ -136,7 +136,8 @@ export default function VendorOfferDetailsScreen() {
         Alert.alert(
           'Purchase Sent!',
           `Your purchase request has been sent.\n\nTotal: LKR ${(price * (qty || 0)).toFixed(2)}`,
-          [{ text: 'OK', onPress: loadData }]
+          // The offer is now reserved and no longer listed, so show the purchase instead
+          [{ text: 'OK', onPress: () => router.replace({ pathname: '/(vendor-tabs)/offers', params: { section: 'purchases' } } as any) }]
         );
       } else {
         Alert.alert('Error', response.message || 'Purchase failed');
