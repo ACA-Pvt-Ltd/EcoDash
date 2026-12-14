@@ -10,7 +10,7 @@ import {
   Modal,
   ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/services/api';
@@ -20,6 +20,7 @@ import { useTranslation } from '@/context/LanguageContext';
 import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
 
 export default function ScanQRScreen() {
+  const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const { refreshUser } = useAuth();
   const { wasteCategories, pointsPerKg, cashPerKg } = useAppConfig();
@@ -538,7 +539,8 @@ export default function ScanQRScreen() {
             </ScrollView>
 
             {/* Submit Button */}
-            <View style={styles.modalFooter}>
+            {/* The sheet reaches the bottom of the screen: keep the buttons clear of the navigation bar */}
+            <View style={[styles.modalFooter, { paddingBottom: 20 + insets.bottom }]}>
               <TouchableOpacity
                 style={styles.cancelButton}
                 onPress={() => setShowWasteModal(false)}
