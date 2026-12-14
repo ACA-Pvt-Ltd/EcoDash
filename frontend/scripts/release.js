@@ -84,6 +84,14 @@ function parseArgs(argv) {
   return opts;
 }
 
+/** Paths (relative to frontend/) from `git status --porcelain` output, which must not be trimmed */
+function changedFiles(porcelain) {
+  return porcelain
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => line.slice(3).replace(/^"|"$/g, '').replace(/^frontend\//, ''));
+}
+
 // ---------- shell helpers ----------
 
 const run = (cmd, args, opts = {}) =>
@@ -142,10 +150,9 @@ function main() {
 
   // --- checks, before anything changes ---
   if (git('rev-parse', '--abbrev-ref', 'HEAD') !== 'main') fail('Releases are made from main');
-  const dirty = git('status', '--porcelain', '--', '.')
-    .split('\n')
-    .filter(Boolean)
-    .map((l) => l.slice(3).replace(/^frontend\//, ''));
+  const dirty = changedFiles(
+    execFileSync('git', ['status', '--porcelain', '--', '.'], { cwd: FRONTEND, encoding: 'utf8' })
+  );
   const allowedDirty = skipBuild ? VERSION_FILES : [];
   const blocking = dirty.filter((f) => !allowedDirty.includes(f));
   if (blocking.length) fail(`Commit or stash these first:\n  ${blocking.join('\n  ')}`);
@@ -242,4 +249,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { bumpVersion, versionCodeFor, buildNotes, parseVersion, parseArgs };
+module.exports = { bumpVersion, versionCodeFor, buildNotes, parseVersion, parseArgs, changedFiles };
