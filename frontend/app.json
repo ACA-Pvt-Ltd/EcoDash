@@ -77,6 +77,7 @@
       "./plugins/withReleaseSigning",
       "./plugins/withCropperNotExported",
       "./plugins/withLegacyStoragePermissions",
+      "./plugins/withNetworkSecurityConfig",
       [
         "expo-build-properties",
         {
