@@ -2,7 +2,7 @@
   "expo": {
     "name": "EcoDash",
     "slug": "frontend",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "ecodash",
@@ -10,7 +10,8 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.windsun.frontend"
+      "bundleIdentifier": "com.windsun.frontend",
+      "buildNumber": "20000"
     },
     "android": {
       "adaptiveIcon": {
@@ -31,7 +32,8 @@
         "translucent": false
       },
       "enableHermes": true,
-      "jsEngine": "hermes"
+      "jsEngine": "hermes",
+      "versionCode": 20000
     },
     "web": {
       "output": "static",
