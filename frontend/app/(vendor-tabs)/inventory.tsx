@@ -76,7 +76,7 @@ export default function VendorInventoryScreen() {
     >
       <View style={styles.header}>
         <Text style={styles.title}>{t('screens.inventory')}</Text>
-        <Text style={styles.subtitle}>Collected waste ready to sell</Text>
+        <Text style={styles.subtitle}>Waste you have bought from collectors</Text>
       </View>
 
       <View style={styles.totalCard}>
@@ -111,7 +111,7 @@ export default function VendorInventoryScreen() {
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyIcon}>📦</Text>
             <Text style={styles.emptyText}>No inventory yet</Text>
-            <Text style={styles.emptySubtext}>Start collecting waste to build your inventory</Text>
+            <Text style={styles.emptySubtext}>Completed purchases from collectors will appear here</Text>
           </View>
         )}
       </View>
