@@ -421,6 +421,12 @@ exports.getInventory = async (req, res) => {
       status: 'completed'
     });
 
+    // Waste bought from users through the marketplace (completed pickups) is stock too
+    const completedPickups = await CollectorPurchaseRequest.find({
+      collector: req.user._id,
+      status: 'completed'
+    }).populate('userOffer', 'wasteType quantity');
+
     // Calculate quantities in offers and purchases by waste type
     const offeredQuantities = {};
     activeOffers.forEach(offer => {
@@ -439,14 +445,14 @@ exports.getInventory = async (req, res) => {
 
     // Calculate inventory by waste type
     const inventory = {};
-    
-    transactions.forEach(t => {
-      if (!inventory[t.wasteType]) {
-        inventory[t.wasteType] = {
-          wasteType: t.wasteType,
+    const entryFor = (wasteType, unit) => {
+      if (!inventory[wasteType]) {
+        inventory[wasteType] = {
+          wasteType,
           totalQuantity: 0,
-          unit: t.quantity.unit || 'kg',
+          unit: unit || 'kg',
           transactions: 0,
+          pickups: 0,
           totalPoints: 0,
           status: {
             available: 0,
@@ -456,9 +462,24 @@ exports.getInventory = async (req, res) => {
           }
         };
       }
-      inventory[t.wasteType].totalQuantity += t.quantity.value;
-      inventory[t.wasteType].transactions += 1;
-      inventory[t.wasteType].totalPoints += t.pointsEarned;
+      return inventory[wasteType];
+    };
+
+    transactions.forEach(t => {
+      const entry = entryFor(t.wasteType, t.quantity.unit);
+      entry.totalQuantity += t.quantity.value;
+      entry.transactions += 1;
+      entry.totalPoints += t.pointsEarned;
+    });
+
+    // Stock is counted in kg; pickups listed in pieces, items or bags can't be added to it
+    completedPickups.forEach(p => {
+      const offer = p.userOffer;
+      if (!offer || !offer.wasteType || !(offer.quantity?.value > 0)) return;
+      if ((offer.quantity.unit || 'kg') !== 'kg') return;
+      const entry = entryFor(offer.wasteType, 'kg');
+      entry.totalQuantity += offer.quantity.value;
+      entry.pickups += 1;
     });
 
     // Calculate status breakdown for each waste type

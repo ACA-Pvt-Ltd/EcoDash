@@ -206,7 +206,8 @@ export default function CollectorInventoryScreen() {
                   <View style={styles.inventoryInfo}>
                     <Text style={styles.inventoryType}>{item.wasteType}</Text>
                     <Text style={styles.inventoryCollections}>
-                      {item.transactions} collections • {item.totalPoints} points
+                      {item.transactions} drop-offs
+                      {item.pickups ? ` • ${item.pickups} pickups` : ''} • {item.totalPoints} points
                     </Text>
                   </View>
                   <View style={styles.inventoryWeight}>
