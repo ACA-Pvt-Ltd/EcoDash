@@ -19,6 +19,7 @@ const MAX_DROPOFF_KG = 1000;
 const maskEmail = (email = '') => email.replace(/^(.)[^@]*(@.*)$/, (m, first, domain) => `${first}***${domain}`);
 const maskPhone = (phone = '') => (phone.length > 5 ? `${phone.slice(0, 2)}${'*'.repeat(phone.length - 5)}${phone.slice(-3)}` : phone);
 const { refreshPerformanceSafely } = require('../utils/collectorPerformance');
+const { offerMediaFromRequest } = require('../services/offerMedia');
 
 // @desc    Get collector dashboard
 // @route   GET /api/collectors/dashboard
@@ -623,11 +624,13 @@ exports.createOffer = async (req, res) => {
       });
     }
 
-    // Extract Cloudinary URLs from uploaded files
-    const imageFiles = req.files?.images || [];
-    const videoFile = req.files?.video?.[0] || null;
-    const imageUrls = imageFiles.map(f => f.path);
-    const videoUrl = videoFile ? videoFile.path : null;
+    // Photos and video: Cloudinary URLs the app uploaded, or files sent here by older apps
+    let imageUrls, videoUrl;
+    try {
+      ({ images: imageUrls, video: videoUrl } = offerMediaFromRequest(req));
+    } catch (mediaError) {
+      return res.status(mediaError.status || 400).json({ success: false, message: mediaError.message });
+    }
 
     const collector = await Collector.findById(req.user._id);
 

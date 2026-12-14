@@ -27,6 +27,7 @@ const {
 } = require('../controllers/collectorController');
 const { protect, authorize, requireVerified } = require('../middleware/auth');
 const { offerMediaUpload } = require('../middleware/upload');
+const { offerUploadSignature } = require('../services/offerMedia');
 
 // All routes are protected and only for collectors
 router.use(protect);
@@ -44,6 +45,7 @@ router.get('/vendors', getVendors);
 router.put('/profile', updateProfile);
 
 // Waste Offers (Collector to Vendor)
+router.post('/offers/media-signature', requireVerified, offerUploadSignature);
 router.post('/offers', requireVerified, offerMediaUpload, createOffer);
 router.get('/offers', getOffers);
 router.put('/offers/:id', requireVerified, updateOffer);
