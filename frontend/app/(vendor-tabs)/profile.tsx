@@ -27,6 +27,8 @@ export default function ProfileScreen() {
   const languageName = useCurrentLanguageName();
   const [leaderboard, setLeaderboard] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  // Vendors don't earn points or badges; show their buying totals instead
+  const [vendorStats, setVendorStats] = useState<{ totalPurchases?: number; currentInventory?: number; totalSpent?: number } | null>(null);
 
   useEffect(() => {
     fetchLeaderboard();
@@ -37,6 +39,10 @@ export default function ProfileScreen() {
   useFocusEffect(
     useCallback(() => {
       refreshUser();
+      api
+        .get(ENDPOINTS.VENDOR_DASHBOARD)
+        .then((res: any) => { if (res?.success) setVendorStats(res.data); })
+        .catch(() => {});
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
   );
@@ -99,18 +105,18 @@ export default function ProfileScreen() {
 
       <View style={styles.statsCard}>
         <View style={styles.statItem}>
-          <Text style={styles.statValue}>{user?.points || 0}</Text>
-          <Text style={styles.statLabel}>Points</Text>
+          <Text style={styles.statValue}>{vendorStats?.totalPurchases ?? 0}</Text>
+          <Text style={styles.statLabel}>Purchases</Text>
         </View>
         <View style={styles.statDivider} />
         <View style={styles.statItem}>
-          <Text style={styles.statValue}>{user?.totalWasteDisposed || 0} kg</Text>
-          <Text style={styles.statLabel}>Waste Recycled</Text>
+          <Text style={styles.statValue}>{vendorStats?.currentInventory ?? 0} kg</Text>
+          <Text style={styles.statLabel}>In Stock</Text>
         </View>
         <View style={styles.statDivider} />
         <View style={styles.statItem}>
-          <Text style={styles.statValue}>{user?.badges?.length || 0}</Text>
-          <Text style={styles.statLabel}>Badges</Text>
+          <Text style={styles.statValue}>LKR {vendorStats?.totalSpent ?? 0}</Text>
+          <Text style={styles.statLabel}>Spent</Text>
         </View>
       </View>
 
