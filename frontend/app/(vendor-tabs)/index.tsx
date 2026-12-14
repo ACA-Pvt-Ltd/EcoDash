@@ -15,6 +15,7 @@ import PendingApprovalBanner from '@/components/PendingApprovalBanner';
 import api from '@/services/api';
 import { ENDPOINTS, COLORS } from '@/constants/config';
 import { useTranslation } from '@/context/LanguageContext';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function VendorDashboard() {
   const { t } = useTranslation();
@@ -80,6 +81,7 @@ export default function VendorDashboard() {
   }
 
   return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.primary }} edges={['top']}>
     <ScrollView
       style={styles.container}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
@@ -167,6 +169,7 @@ export default function VendorDashboard() {
         </TouchableOpacity>
       </View>
     </ScrollView>
+    </SafeAreaView>
   );
 }
 
@@ -184,7 +187,7 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: COLORS.primary,
     padding: 20,
-    paddingTop: 60,
+    paddingTop: 20,
     paddingBottom: 30,
     borderBottomLeftRadius: 30,
     borderBottomRightRadius: 30,

@@ -13,6 +13,7 @@ import { COLORS, ENDPOINTS } from '@/constants/config';
 import { useAppConfig } from '@/context/AppConfigContext';
 import api from '@/services/api';
 import { useTranslation } from '@/context/LanguageContext';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function PricingScreen() {
   const { t } = useTranslation();
@@ -119,6 +120,7 @@ export default function PricingScreen() {
   }
 
   return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.primary }} edges={['top']}>
     <ScrollView keyboardShouldPersistTaps="handled" style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.title}>{t('screens.pricingManagement')}</Text>
@@ -159,13 +161,14 @@ export default function PricingScreen() {
         )}
       </TouchableOpacity>
     </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F5F5F5' },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F5F5F5' },
-  header: { backgroundColor: COLORS.primary, padding: 20, paddingTop: 60, paddingBottom: 30 },
+  header: { backgroundColor: COLORS.primary, padding: 20, paddingTop: 20, paddingBottom: 30 },
   title: { fontSize: 28, fontWeight: 'bold', color: '#FFFFFF', marginBottom: 5 },
   subtitle: { fontSize: 16, color: '#FFFFFF', opacity: 0.9 },
   pricingList: { padding: 20 },

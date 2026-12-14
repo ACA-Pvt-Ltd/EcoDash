@@ -12,6 +12,7 @@ import { useRouter } from 'expo-router';
 import { useAppConfig } from '@/context/AppConfigContext';
 import api from '@/services/api';
 import { ENDPOINTS, COLORS, WASTE_TYPES } from '@/constants/config';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function CollectorInventoryScreen() {
   const { wasteCategories } = useAppConfig();
@@ -107,6 +108,7 @@ export default function CollectorInventoryScreen() {
   }
 
   return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.primary }} edges={['top']}>
     <ScrollView
       style={styles.container}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
@@ -263,6 +265,7 @@ export default function CollectorInventoryScreen() {
         )}
       </View>
     </ScrollView>
+    </SafeAreaView>
   );
 }
 
@@ -280,7 +283,7 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: COLORS.primary,
     padding: 20,
-    paddingTop: 60,
+    paddingTop: 20,
     paddingBottom: 30,
   },
   title: {
