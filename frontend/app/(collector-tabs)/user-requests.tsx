@@ -18,6 +18,7 @@ import { useAppConfig } from '@/context/AppConfigContext';
 import { useAuth } from '@/context/AuthContext';
 import { API_URL, ENDPOINTS,  COLORS } from '@/constants/config';
 import { useTranslation } from '@/context/LanguageContext';
+import { callPhone } from '@/utils/phone';
 import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
 
 interface CollectorPurchaseRequest {
@@ -385,7 +386,7 @@ export default function MyPurchaseRequestsScreen() {
             <TouchableOpacity
               style={styles.contactButton}
               onPress={() =>
-                Alert.alert('Contact User', `Call ${request.user.phone}`)
+                callPhone(request.user?.phone, request.user?.name)
               }
             >
               <Ionicons name="call" size={20} color="#fff" />
