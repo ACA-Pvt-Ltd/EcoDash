@@ -19,6 +19,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useAppConfig } from '@/context/AppConfigContext';
 import RatingModal from '@/components/RatingModal';
 import PerformanceBadge from '@/components/PerformanceBadge';
+import { pickupPreferenceLabel, formatDateTime } from '@/utils/labels';
 import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
 
 const { width } = Dimensions.get('window');
@@ -267,7 +268,7 @@ export default function OfferDetailsScreen() {
         {/* Metadata rows */}
         <View style={styles.metaCard}>
           <MetaRow label="Quantity" value={`${offer.quantity.value} ${offer.quantity.unit}`} />
-          <MetaRow label="Pickup time" value={offer.pickupPreference || '—'} />
+          <MetaRow label="Pickup time" value={pickupPreferenceLabel(offer.pickupPreference)} />
           <MetaRow label="Available from" value={new Date(offer.availableFrom).toLocaleDateString()} />
           {offer.availableUntil && (
             <MetaRow label="Available until" value={new Date(offer.availableUntil).toLocaleDateString()} last={!offer.location} />
@@ -309,7 +310,7 @@ export default function OfferDetailsScreen() {
                 <View style={styles.reqMeta}>
                   <MetaRow label="Offered Price" value={`LKR ${req.proposedPrice || req.offeredPrice}`} />
                   {req.proposedPickupTime && (
-                    <MetaRow label="Pickup Time" value={new Date(req.proposedPickupTime).toLocaleDateString()} />
+                    <MetaRow label="Pickup Time" value={formatDateTime(req.proposedPickupTime)} />
                   )}
                   {req.status === 'completed' && req.finalPayment && (
                     <MetaRow label="Final Payment" value={`LKR ${req.finalPayment}`} last />

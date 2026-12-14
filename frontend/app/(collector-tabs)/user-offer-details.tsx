@@ -18,6 +18,7 @@ import { API_URL, ENDPOINTS,  COLORS } from '@/constants/config';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAppConfig } from '@/context/AppConfigContext';
 import { callPhone } from '@/utils/phone';
+import { pickupPreferenceLabel } from '@/utils/labels';
 import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
 
 const { width } = Dimensions.get('window');
@@ -260,7 +261,7 @@ export default function UserOfferDetailsScreen() {
         <View style={styles.metaBlock}>
           <MetaRow label="Seller" value={offer.user?.name || '—'} />
           <MetaRow label="Quantity" value={`${offer.quantity.value} ${offer.quantity.unit}`} />
-          <MetaRow label="Pickup preference" value={offer.pickupPreference || 'Any time'} />
+          <MetaRow label="Pickup preference" value={pickupPreferenceLabel(offer.pickupPreference)} />
           <MetaRow label="Available from" value={new Date(offer.availableFrom).toLocaleDateString()} />
           {offer.availableUntil && (
             <MetaRow label="Available until" value={new Date(offer.availableUntil).toLocaleDateString()} />

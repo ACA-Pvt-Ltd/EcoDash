@@ -18,6 +18,7 @@ import { API_URL, ENDPOINTS, COLORS } from '@/constants/config';
 import { useAppConfig } from '@/context/AppConfigContext';
 import { router } from 'expo-router';
 import DateTimeField from '@/components/DateTimeField';
+import { PICKUP_PREFERENCES } from '@/utils/labels';
 
 interface MediaAsset {
   uri: string;
@@ -439,13 +440,7 @@ export default function CreateOfferScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Pickup Time Preference (Optional)</Text>
           <View style={styles.pickupGrid}>
-            {[
-              { value: 'anytime', label: 'Any Time', icon: '🕐' },
-              { value: 'morning', label: 'Morning', icon: '🌅' },
-              { value: 'afternoon', label: 'Afternoon', icon: '☀️' },
-              { value: 'evening', label: 'Evening', icon: '🌆' },
-              { value: 'weekend', label: 'Weekend', icon: '📅' },
-            ].map((option) => (
+            {PICKUP_PREFERENCES.map((option) => (
               <TouchableOpacity
                 key={option.value}
                 style={[

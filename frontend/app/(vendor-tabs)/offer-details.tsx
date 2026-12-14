@@ -21,6 +21,7 @@ import { ENDPOINTS,  COLORS } from '@/constants/config';
 import { callPhone } from '@/utils/phone';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAppConfig } from '@/context/AppConfigContext';
+import { titleCase } from '@/utils/labels';
 import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
 
 const { width } = Dimensions.get('window');
@@ -289,7 +290,7 @@ export default function VendorOfferDetailsScreen() {
           <MetaRow label="Collector" value={collectorName} />
           <MetaRow label="Quantity" value={`${qty} ${qtyUnit}`} />
           <MetaRow label="Min price" value={`LKR ${offer.minPricePerKg}/kg`} />
-          <MetaRow label="Status" value={offer.status} />
+          <MetaRow label="Status" value={titleCase(offer.status)} />
           {offer.expiresAt && (
             <MetaRow label="Expires" value={new Date(offer.expiresAt).toLocaleDateString()} />
           )}
