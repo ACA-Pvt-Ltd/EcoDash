@@ -738,19 +738,28 @@ exports.updateOffer = async (req, res) => {
 
 exports.deleteOffer = async (req, res) => {
   try {
-    const offer = await WasteOffer.findOne({
+    // Only an available offer can be deleted: a reserved or sold one is
+    // referenced by a vendor's purchase, which would be left pointing at
+    // nothing.
+    const offer = await WasteOffer.findOneAndDelete({
       _id: req.params.id,
-      collector: req.user._id
+      collector: req.user._id,
+      status: { $in: ['available', 'cancelled'] }
     });
 
     if (!offer) {
-      return res.status(404).json({
+      const existing = await WasteOffer.findOne({ _id: req.params.id, collector: req.user._id }).select('status');
+      if (!existing) {
+        return res.status(404).json({
+          success: false,
+          message: 'Offer not found'
+        });
+      }
+      return res.status(400).json({
         success: false,
-        message: 'Offer not found'
+        message: `This offer is ${existing.status} and can no longer be deleted`
       });
     }
-
-    await offer.deleteOne();
 
     res.status(200).json({
       success: true,

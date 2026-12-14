@@ -729,24 +729,28 @@ exports.respondToPurchaseRequest = async (req, res) => {
 // @access  Private (User)
 exports.deleteWasteOffer = async (req, res) => {
   try {
-    const offer = await UserWasteOffer.findById(req.params.id);
+    // Only an offer nobody has taken up yet can be withdrawn. Conditional
+    // update, so a collector's accept arriving at the same moment can't be
+    // overwritten (and a sold offer never turns into "cancelled").
+    const offer = await UserWasteOffer.findOneAndUpdate(
+      { _id: req.params.id, user: req.user._id, status: 'available' },
+      { status: 'cancelled' },
+      { new: true }
+    );
 
     if (!offer) {
-      return res.status(404).json({
+      const existing = await UserWasteOffer.findById(req.params.id).select('user status');
+      if (!existing) {
+        return res.status(404).json({ success: false, message: 'Offer not found' });
+      }
+      if (existing.user.toString() !== req.user._id.toString()) {
+        return res.status(403).json({ success: false, message: 'Not authorized to delete this offer' });
+      }
+      return res.status(400).json({
         success: false,
-        message: 'Offer not found'
+        message: `This offer is ${existing.status} and can no longer be deleted`
       });
     }
-
-    if (offer.user.toString() !== req.user._id.toString()) {
-      return res.status(403).json({
-        success: false,
-        message: 'Not authorized to delete this offer'
-      });
-    }
-
-    offer.status = 'cancelled';
-    await offer.save();
 
     res.status(200).json({
       success: true,
