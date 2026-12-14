@@ -147,7 +147,7 @@ export default function VendorPurchasesScreen() {
           </View>
         </View>
 
-        {item.notes ? <Text style={styles.notes}>"{item.notes}"</Text> : null}
+        {item.notes ? <Text style={styles.notes}>“{item.notes}”</Text> : null}
 
         {/* Actions */}
         <View style={styles.actions}>

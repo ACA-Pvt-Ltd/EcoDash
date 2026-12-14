@@ -457,7 +457,7 @@ export default function CollectorOffersScreen() {
             <View style={styles.emptyContainer}>
               <Ionicons name="pricetag-outline" size={72} color="#BDC3C7" />
               <Text style={styles.emptyText}>No offers yet</Text>
-              <Text style={styles.emptySubtext}>Tap "New Offer" to sell your collected waste</Text>
+              <Text style={styles.emptySubtext}>Tap “New Offer” to sell your collected waste</Text>
             </View>
           }
         />

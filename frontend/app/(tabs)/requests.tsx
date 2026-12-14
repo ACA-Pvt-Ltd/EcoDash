@@ -248,7 +248,7 @@ export default function PurchaseRequestsScreen() {
             <Text style={styles.yourPrice}>LKR {request.userOffer.expectedPrice}</Text>
           </View>
           <View style={styles.priceRow}>
-            <Text style={styles.priceLabel}>Collector's offer:</Text>
+            <Text style={styles.priceLabel}>Collector’s offer:</Text>
             <Text style={[
               styles.offeredPrice,
               request.offeredPrice >= request.userOffer.expectedPrice
