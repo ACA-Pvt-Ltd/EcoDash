@@ -70,7 +70,8 @@
         }
       ],
       "expo-video",
-      "./plugins/withReleaseSigning"
+      "./plugins/withReleaseSigning",
+      "./plugins/withCropperNotExported"
     ],
     "experiments": {
       "typedRoutes": true,
