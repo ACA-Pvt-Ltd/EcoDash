@@ -3,6 +3,9 @@ import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import OfferDetailsScreen from '@/app/(tabs)/offer-details';
 import CollectorOfferDetailsScreen from '@/app/(collector-tabs)/user-offer-details';
+import CollectorOwnOfferScreen from '@/app/(collector-tabs)/my-offer-details';
+import VendorOfferDetailsScreen from '@/app/(vendor-tabs)/offer-details';
+import api from '@/services/api';
 import { fetchResponse } from '../setup/apiMock';
 
 let mockParams: Record<string, unknown> = {};
@@ -30,6 +33,13 @@ jest.mock('@/context/AppConfigContext', () => ({
     wasteCategories: [{ label: 'Plastic', value: 'Plastic', icon: '♻️', color: '#4ECDC4' }],
   }),
 }));
+
+jest.mock('@/services/api', () => ({
+  __esModule: true,
+  default: { get: jest.fn(), post: jest.fn(), put: jest.fn() },
+}));
+
+const mockedApi = api as unknown as { get: jest.Mock };
 
 const OFFER_ID = 'offer-1';
 
@@ -107,5 +117,58 @@ describe('Collector offer details', () => {
     await waitFor(() => expect(screen.getByLabelText('Chat with Avi')).toBeTruthy());
     expect(screen.getByText('LKR 100')).toBeTruthy();
     expect(Alert.alert).not.toHaveBeenCalledWith('Error', 'Offer not found');
+  });
+});
+
+describe('Offers sold to vendors', () => {
+  const collectorOffer = {
+    _id: OFFER_ID,
+    collector: { _id: 'c1', name: 'Green Recyclers' },
+    wasteType: 'Plastic',
+    quantity: { value: 20, unit: 'kg' },
+    minPricePerKg: 40,
+    status: 'available',
+    createdAt: '2026-12-01T00:00:00Z',
+  };
+
+  // Serves the offer list and the purchase list from the axios client
+  const serve = (purchases: unknown[]) =>
+    mockedApi.get.mockImplementation((path: string) =>
+      Promise.resolve({
+        success: true,
+        data: /purchase/.test(String(path)) ? purchases : [collectorOffer],
+      })
+    );
+
+  beforeEach(() => {
+    mockParams = { offerId: OFFER_ID };
+    mockRefocus = null;
+  });
+
+  it("collector sees a vendor's new request when coming back to the offer", async () => {
+    serve([]);
+    render(<CollectorOwnOfferScreen />);
+    await waitFor(() => expect(screen.getByText('No requests yet')).toBeTruthy());
+
+    serve([{
+      _id: 'p1', vendor: { _id: 'v1', name: 'EcoStore' }, offer: OFFER_ID,
+      pricePerUnit: 45, quantity: { value: 20, unit: 'kg' }, totalAmount: 900,
+      status: 'pending', collectorRated: false, createdAt: '2026-12-02T00:00:00Z',
+    }]);
+    await act(async () => { mockRefocus!(); });
+
+    await waitFor(() => expect(screen.getByText('EcoStore')).toBeTruthy());
+    expect(screen.queryByText('No requests yet')).toBeNull();
+  });
+
+  it("vendor sees the collector's answer when coming back to the offer", async () => {
+    serve([{ _id: 'p1', offer: OFFER_ID, status: 'pending' }]);
+    render(<VendorOfferDetailsScreen />);
+    await waitFor(() => expect(screen.getByText('Requested')).toBeTruthy());
+
+    serve([{ _id: 'p1', offer: OFFER_ID, status: 'accepted' }]);
+    await act(async () => { mockRefocus!(); });
+
+    await waitFor(() => expect(screen.getByText('Accepted')).toBeTruthy());
   });
 });
