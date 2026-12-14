@@ -476,7 +476,7 @@ const styles = StyleSheet.create({
   toggleBtnTextActive: { color: COLORS.primary },
 
   // Offers grid
-  listContent: { padding: 16, backgroundColor: '#F5F6FA' },
+  listContent: { flexGrow: 1, padding: 16, backgroundColor: '#F5F6FA' },
   row: { justifyContent: 'space-between', marginBottom: 16 },
   card: {
     width: CARD_WIDTH, backgroundColor: '#fff', borderRadius: 12, overflow: 'hidden',

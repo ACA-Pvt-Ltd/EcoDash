@@ -244,7 +244,7 @@ const styles = StyleSheet.create({
   resultsText: { fontSize: 13, fontWeight: '600', color: '#7F8C8D' },
   // flex + background so the green page colour doesn't show below a short list
   list: { flex: 1, backgroundColor: '#F5F6FA' },
-  listContent: { padding: 16, backgroundColor: '#F5F6FA' },
+  listContent: { flexGrow: 1, padding: 16, backgroundColor: '#F5F6FA' },
   row: { justifyContent: 'space-between', marginBottom: 16 },
   card: {
     width: CARD_WIDTH,
