@@ -17,7 +17,7 @@ import { useLanguagePicker, useCurrentLanguageName } from '@/components/Language
 import api from '@/services/api';
 import { ENDPOINTS, COLORS } from '@/constants/config';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { APP_VERSION, showAbout } from '@/utils/about';
+import { APP_VERSION_LABEL, showAbout } from '@/utils/about';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -221,7 +221,7 @@ export default function ProfileScreen() {
       </TouchableOpacity>
 
       <View style={styles.footer}>
-        <Text style={styles.footerText}>EcoDash v{APP_VERSION}</Text>
+        <Text style={styles.footerText}>{APP_VERSION_LABEL}</Text>
       </View>
     </ScrollView>
     </SafeAreaView>
