@@ -8,11 +8,11 @@ import {
   ActivityIndicator,
   Alert,
   Keyboard,
-  SafeAreaView,
 } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { COLORS } from '@/constants/config';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 interface LocationPickerProps {
   onLocationSelect: (latitude: string, longitude: string, address: string) => void;

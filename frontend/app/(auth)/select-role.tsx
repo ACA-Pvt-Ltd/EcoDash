@@ -4,12 +4,12 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  SafeAreaView,
   StatusBar,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { COLORS } from '@/constants/config';
 import { useTranslation } from '@/context/LanguageContext';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 type Role = 'user' | 'collector' | 'vendor';
 
