@@ -108,7 +108,7 @@ The login page posts to the portal's own `POST /api/session` ([my-app/app/api/se
 
 ### Uploads
 
-Offer media goes to **Cloudinary** via `multer-storage-cloudinary` ([backend/middleware/upload.js](backend/middleware/upload.js), `offerMediaUpload`: ≤5 images + 1 video, 100 MB cap, folders `ecodash/offers/{images,videos}`), configured by `CLOUDINARY_URL`. `backend/uploads/` is still served statically at `/uploads` and `FEATURES.md` still describes local Multer storage — that documentation is stale.
+Offer media goes to **Cloudinary** (`CLOUDINARY_URL`, folders `ecodash/offers/{images,videos}`, ≤5 images + 1 video). The app uploads each file **straight to Cloudinary**: Vercel refuses request bodies over 4.5 MB, so routing files through the backend broke most videos. `POST /api/{users,collectors}/offers/media-signature` returns signed upload fields (folder and allowed formats are signed), and the create-offer endpoints accept the resulting `imageUrls` / `videoUrl` only if they point into those folders ([backend/services/offerMedia.js](backend/services/offerMedia.js), [frontend/services/offerMedia.ts](frontend/services/offerMedia.ts)). The old multipart path ([backend/middleware/upload.js](backend/middleware/upload.js), `offerMediaUpload`) stays for older app versions. `backend/uploads/` is still served statically at `/uploads` and `FEATURES.md` still describes local Multer storage — that documentation is stale.
 
 ## Environment
 

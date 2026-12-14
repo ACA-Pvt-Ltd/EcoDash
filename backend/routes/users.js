@@ -20,6 +20,7 @@ const {
 } = require('../controllers/userController');
 const { protect, authorize } = require('../middleware/auth');
 const { offerMediaUpload } = require('../middleware/upload');
+const { offerUploadSignature } = require('../services/offerMedia');
 
 // All routes are protected
 router.use(protect);
@@ -41,6 +42,7 @@ router.post('/challenges/:challengeId/join', joinChallenge);
 router.get('/badges', getMyBadges);
 
 // User-to-Collector waste marketplace routes
+router.post('/offers/media-signature', offerUploadSignature);
 router.post('/offers', offerMediaUpload, createWasteOffer);
 router.get('/offers', getMyOffers);
 router.delete('/offers/:id', deleteWasteOffer);

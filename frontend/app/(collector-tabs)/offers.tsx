@@ -22,6 +22,7 @@ import { ENDPOINTS, COLORS, MEDIA_UPLOAD_TIMEOUT_MS } from '@/constants/config';
 import { useAppConfig } from '@/context/AppConfigContext';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from '@/context/LanguageContext';
+import { MAX_VIDEO_BYTES, MediaUploadError, uploadOfferMedia } from '@/services/offerMedia';
 
 const { width } = Dimensions.get('window');
 const CARD_WIDTH = (width - 48) / 2;
@@ -39,6 +40,7 @@ interface MediaAsset {
   type: 'image' | 'video';
   name: string;
   mimeType: string;
+  size?: number | null;
 }
 
 export default function CollectorOffersScreen() {
@@ -58,6 +60,8 @@ export default function CollectorOffersScreen() {
   const [images, setImages] = useState<MediaAsset[]>([]);
   const [video, setVideo] = useState<MediaAsset | null>(null);
   const [creating, setCreating] = useState(false);
+  // 0..1 while photos and the video upload; null otherwise
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
 
   useEffect(() => {
     fetchData();
@@ -140,6 +144,7 @@ export default function CollectorOffersScreen() {
         type: 'image',
         name: a.fileName || `photo_${Date.now()}.jpg`,
         mimeType: a.mimeType || 'image/jpeg',
+        size: a.fileSize,
       }));
       setImages(prev => [...prev, ...picked].slice(0, 5));
     }
@@ -158,13 +163,50 @@ export default function CollectorOffersScreen() {
 
     if (!result.canceled && result.assets[0]) {
       const a = result.assets[0];
+      if (a.fileSize && a.fileSize > MAX_VIDEO_BYTES) {
+        Alert.alert('Video too large', 'Please choose a video under 100 MB, or a shorter clip.');
+        return;
+      }
       setVideo({
         uri: a.uri,
         type: 'video',
         name: a.fileName || `video_${Date.now()}.mp4`,
         mimeType: a.mimeType || 'video/mp4',
+        size: a.fileSize,
       });
     }
+  };
+
+  // A server from before direct uploads takes the files with the offer
+  const createWithFiles = () => {
+    const formData = new FormData();
+    formData.append('wasteType', selectedWasteType);
+    formData.append('quantity', quantity);
+    formData.append('minPricePerKg', minPrice || '0');
+    if (description) formData.append('description', description);
+
+    images.forEach(img => {
+      formData.append('images', {
+        uri: img.uri,
+        name: img.name,
+        type: img.mimeType,
+      } as any);
+    });
+
+    if (video) {
+      formData.append('video', {
+        uri: video.uri,
+        name: video.name,
+        type: video.mimeType,
+      } as any);
+    }
+
+    return api.post(ENDPOINTS.COLLECTOR_CREATE_OFFER, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      // Photos and videos are passed on to Cloudinary before the server
+      // answers, which can take far longer than the app's usual 10 seconds.
+      timeout: MEDIA_UPLOAD_TIMEOUT_MS,
+    });
   };
 
   const handleCreateOffer = async () => {
@@ -175,34 +217,25 @@ export default function CollectorOffersScreen() {
 
     setCreating(true);
     try {
-      const formData = new FormData();
-      formData.append('wasteType', selectedWasteType);
-      formData.append('quantity', quantity);
-      formData.append('minPricePerKg', minPrice || '0');
-      if (description) formData.append('description', description);
-
-      images.forEach(img => {
-        formData.append('images', {
-          uri: img.uri,
-          name: img.name,
-          type: img.mimeType,
-        } as any);
+      // Photos and the video go straight to Cloudinary; the offer gets their links
+      const media = await uploadOfferMedia({
+        signatureEndpoint: ENDPOINTS.COLLECTOR_OFFER_MEDIA_SIGNATURE,
+        images,
+        video,
+        onProgress: setUploadProgress,
       });
+      setUploadProgress(null);
 
-      if (video) {
-        formData.append('video', {
-          uri: video.uri,
-          name: video.name,
-          type: video.mimeType,
-        } as any);
-      }
-
-      const response: any = await api.post(ENDPOINTS.COLLECTOR_CREATE_OFFER, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-        // Photos and videos are passed on to Cloudinary before the server
-        // answers, which can take far longer than the app's usual 10 seconds.
-        timeout: MEDIA_UPLOAD_TIMEOUT_MS,
-      });
+      const response: any = media
+        ? await api.post(ENDPOINTS.COLLECTOR_CREATE_OFFER, {
+            wasteType: selectedWasteType,
+            quantity,
+            minPricePerKg: minPrice || '0',
+            ...(description ? { description } : {}),
+            imageUrls: media.imageUrls,
+            videoUrl: media.videoUrl,
+          })
+        : await createWithFiles();
 
       if (response.success) {
         Alert.alert('Success! ✅', 'Your offer has been created and is now visible to vendors');
@@ -211,6 +244,10 @@ export default function CollectorOffersScreen() {
         fetchMyOffers();
       }
     } catch (error: any) {
+      if (error instanceof MediaUploadError) {
+        Alert.alert('Upload failed', error.message);
+        return;
+      }
       // The API client rejects with the server's { message } when the server
       // answered, or with a plain string otherwise: Vercel's own text when it
       // refuses the upload, or axios's message when no answer came back.
@@ -230,6 +267,7 @@ export default function CollectorOffersScreen() {
         Alert.alert('Error', error?.message || 'Failed to create offer');
       }
     } finally {
+      setUploadProgress(null);
       setCreating(false);
     }
   };
@@ -626,7 +664,14 @@ export default function CollectorOffersScreen() {
                 disabled={creating}
               >
                 {creating
-                  ? <ActivityIndicator color="#fff" size="small" />
+                  ? (
+                    <View style={styles.submitProgress}>
+                      <ActivityIndicator color="#fff" size="small" />
+                      {uploadProgress !== null && (
+                        <Text style={styles.submitButtonText}>Uploading {Math.round(uploadProgress * 100)}%</Text>
+                      )}
+                    </View>
+                  )
                   : <Text style={styles.submitButtonText}>Create Offer</Text>
                 }
               </TouchableOpacity>
@@ -639,6 +684,7 @@ export default function CollectorOffersScreen() {
 }
 
 const styles = StyleSheet.create({
+  submitProgress: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   safe: { flex: 1, backgroundColor: COLORS.primary },
   header: {
     paddingHorizontal: 20,

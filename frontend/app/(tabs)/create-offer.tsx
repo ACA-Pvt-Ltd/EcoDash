@@ -21,18 +21,22 @@ import { useAppConfig } from '@/context/AppConfigContext';
 import { router } from 'expo-router';
 import DateTimeField from '@/components/DateTimeField';
 import { PICKUP_PREFERENCES } from '@/utils/labels';
+import { MAX_VIDEO_BYTES, MediaUploadError, uploadOfferMedia } from '@/services/offerMedia';
 
 interface MediaAsset {
   uri: string;
   type: 'image' | 'video';
   name: string;
   mimeType: string;
+  size?: number | null;
 }
 
 export default function CreateOfferScreen() {
   const { token } = useAuth();
   const { wasteCategories, maxOfferImages } = useAppConfig();
   const [loading, setLoading] = useState(false);
+  // 0..1 while photos and the video upload; null otherwise
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
 
   // Form state
   const [wasteType, setWasteType] = useState('');
@@ -96,6 +100,7 @@ export default function CreateOfferScreen() {
         type: 'image',
         name: a.fileName || `photo_${Date.now()}.jpg`,
         mimeType: a.mimeType || 'image/jpeg',
+        size: a.fileSize,
       }));
       setImages(prev => [...prev, ...picked].slice(0, 5));
     }
@@ -114,17 +119,62 @@ export default function CreateOfferScreen() {
 
     if (!result.canceled && result.assets[0]) {
       const a = result.assets[0];
+      if (a.fileSize && a.fileSize > MAX_VIDEO_BYTES) {
+        Alert.alert('Video too large', 'Please choose a video under 100 MB, or a shorter clip.');
+        return;
+      }
       setVideo({
         uri: a.uri,
         type: 'video',
         name: a.fileName || `video_${Date.now()}.mp4`,
         mimeType: a.mimeType || 'video/mp4',
+        size: a.fileSize,
       });
     }
   };
 
   const removeImage = (index: number) => {
     setImages(prev => prev.filter((_, i) => i !== index));
+  };
+
+  // A server from before direct uploads takes the files with the offer
+  const createWithFiles = () => {
+    const formData = new FormData();
+    formData.append('wasteType', wasteType);
+    formData.append('quantity', JSON.stringify({ value: parseFloat(quantity), unit }));
+    formData.append('description', description.trim());
+    formData.append('expectedPrice', String(parseFloat(expectedPrice)));
+    formData.append('location', JSON.stringify({ address: address.trim(), city: city.trim() }));
+    formData.append('pickupPreference', pickupPreference || 'anytime');
+    formData.append('availableFrom', availableFrom.toISOString());
+    if (availableUntil) {
+      formData.append('availableUntil', availableUntil.toISOString());
+    }
+
+    images.forEach(img => {
+      formData.append('images', {
+        uri: img.uri,
+        name: img.name,
+        type: img.mimeType,
+      } as any);
+    });
+
+    if (video) {
+      formData.append('video', {
+        uri: video.uri,
+        name: video.name,
+        type: video.mimeType,
+      } as any);
+    }
+
+    return fetch(`${API_URL}${ENDPOINTS.USER_CREATE_OFFER}`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'multipart/form-data',
+      },
+      body: formData,
+    });
   };
 
   const handleCreateOffer = async () => {
@@ -152,42 +202,36 @@ export default function CreateOfferScreen() {
     setLoading(true);
 
     try {
-      const formData = new FormData();
-      formData.append('wasteType', wasteType);
-      formData.append('quantity', JSON.stringify({ value: parseFloat(quantity), unit }));
-      formData.append('description', description.trim());
-      formData.append('expectedPrice', String(parseFloat(expectedPrice)));
-      formData.append('location', JSON.stringify({ address: address.trim(), city: city.trim() }));
-      formData.append('pickupPreference', pickupPreference || 'anytime');
-      formData.append('availableFrom', availableFrom.toISOString());
-      if (availableUntil) {
-        formData.append('availableUntil', availableUntil.toISOString());
-      }
-
-      images.forEach(img => {
-        formData.append('images', {
-          uri: img.uri,
-          name: img.name,
-          type: img.mimeType,
-        } as any);
+      // Photos and the video go straight to Cloudinary; the offer gets their links
+      const media = await uploadOfferMedia({
+        signatureEndpoint: ENDPOINTS.USER_OFFER_MEDIA_SIGNATURE,
+        images,
+        video,
+        onProgress: setUploadProgress,
       });
+      setUploadProgress(null);
 
-      if (video) {
-        formData.append('video', {
-          uri: video.uri,
-          name: video.name,
-          type: video.mimeType,
-        } as any);
-      }
-
-      const response = await fetch(`${API_URL}${ENDPOINTS.USER_CREATE_OFFER}`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'multipart/form-data',
-        },
-        body: formData,
-      });
+      const response = media
+        ? await fetch(`${API_URL}${ENDPOINTS.USER_CREATE_OFFER}`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              wasteType,
+              quantity: { value: parseFloat(quantity), unit },
+              description: description.trim(),
+              expectedPrice: parseFloat(expectedPrice),
+              location: { address: address.trim(), city: city.trim() },
+              pickupPreference: pickupPreference || 'anytime',
+              availableFrom: availableFrom.toISOString(),
+              ...(availableUntil ? { availableUntil: availableUntil.toISOString() } : {}),
+              imageUrls: media.imageUrls,
+              videoUrl: media.videoUrl,
+            }),
+          })
+        : await createWithFiles();
 
       const data = await response.json();
 
@@ -205,9 +249,14 @@ export default function CreateOfferScreen() {
         Alert.alert('Error', data.message || 'Failed to create offer');
       }
     } catch (error: any) {
-      console.error('Error creating offer:', error);
-      Alert.alert('Error', 'Failed to create offer. Please try again.');
+      if (error instanceof MediaUploadError) {
+        Alert.alert('Upload failed', error.message);
+      } else {
+        console.error('Error creating offer:', error);
+        Alert.alert('Error', 'Failed to create offer. Please try again.');
+      }
     } finally {
+      setUploadProgress(null);
       setLoading(false);
     }
   };
@@ -475,7 +524,12 @@ export default function CreateOfferScreen() {
           disabled={loading}
         >
           {loading ? (
-            <ActivityIndicator color="#fff" />
+            <>
+              <ActivityIndicator color="#fff" />
+              {uploadProgress !== null && (
+                <Text style={styles.createButtonText}>Uploading {Math.round(uploadProgress * 100)}%</Text>
+              )}
+            </>
           ) : (
             <>
               <Ionicons name="add-circle-outline" size={20} color="#fff" />

@@ -9,6 +9,7 @@ const Badge = require('../models/Badge');
 const UserWasteOffer = require('../models/UserWasteOffer');
 const CollectorPurchaseRequest = require('../models/CollectorPurchaseRequest');
 const { calculatePoints, generateRedemptionCode, generateRedemptionQRCode } = require('../utils/helpers');
+const { offerMediaFromRequest } = require('../services/offerMedia');
 
 // @desc    Get user dashboard stats
 // @route   GET /api/users/dashboard
@@ -538,11 +539,13 @@ exports.createWasteOffer = async (req, res) => {
     const availableFrom = body.availableFrom;
     const availableUntil = body.availableUntil;
 
-    // Extract Cloudinary URLs from uploaded files
-    const imageFiles = req.files?.images || [];
-    const videoFile = req.files?.video?.[0] || null;
-    const imageUrls = imageFiles.map(f => f.path);
-    const videoUrl = videoFile ? videoFile.path : null;
+    // Photos and video: Cloudinary URLs the app uploaded, or files sent here by older apps
+    let imageUrls, videoUrl;
+    try {
+      ({ images: imageUrls, video: videoUrl } = offerMediaFromRequest(req));
+    } catch (mediaError) {
+      return res.status(mediaError.status || 400).json({ success: false, message: mediaError.message });
+    }
 
     // Validate inputs
     if (!wasteType) {
