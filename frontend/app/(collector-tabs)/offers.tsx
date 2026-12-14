@@ -23,6 +23,7 @@ import { useAppConfig } from '@/context/AppConfigContext';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from '@/context/LanguageContext';
 import { MAX_VIDEO_BYTES, MediaUploadError, uploadOfferMedia } from '@/services/offerMedia';
+import { offerCoverImage } from '@/utils/media';
 
 const { width } = Dimensions.get('window');
 const CARD_WIDTH = (width - 48) / 2;
@@ -341,7 +342,8 @@ export default function CollectorOffersScreen() {
 
   const renderOfferCard = useCallback(({ item: offer }: { item: any }) => {
     const wt = wasteCategories.find(t => t.value === offer.wasteType);
-    const hasImage = offer.images && offer.images.length > 0;
+    // First photo, or the video's first frame when there are no photos
+    const cover = offerCoverImage(offer);
     const status = STATUS_COLOR[offer.status] || STATUS_COLOR.available;
     const qty = typeof offer.quantity === 'object'
       ? `${offer.quantity.value} ${offer.quantity.unit}`
@@ -358,8 +360,8 @@ export default function CollectorOffersScreen() {
       >
         {/* Image area */}
         <View style={styles.imageBox}>
-          {hasImage ? (
-            <Image source={{ uri: offer.images[0] }} style={styles.cardImage} />
+          {cover ? (
+            <Image source={{ uri: cover }} style={styles.cardImage} />
           ) : (
             <View style={[styles.imagePlaceholder, { backgroundColor: (wt?.color || '#95A5A6') + '20' }]}>
               <Text style={styles.placeholderEmoji}>{wt?.icon || '♻️'}</Text>

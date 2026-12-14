@@ -17,3 +17,14 @@ export function videoThumbnail(uri: string | null | undefined): string | null {
   const withoutExt = lastDot > lastSlash ? path.slice(0, lastDot) : path;
   return `${base}so_0/${withoutExt}.jpg`;
 }
+
+/**
+ * The picture for an offer card: its first photo, or else the first frame of
+ * its video, so an offer with only a video doesn't look empty in the lists.
+ */
+export function offerCoverImage(offer: {
+  images?: string[] | null;
+  video?: string | null;
+}): string | null {
+  return offer.images?.[0] || videoThumbnail(offer.video) || null;
+}

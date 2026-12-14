@@ -27,6 +27,7 @@ import {
 } from '@/utils/offerFilters';
 import { useTranslation } from '@/context/LanguageContext';
 import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
+import { offerCoverImage } from '@/utils/media';
 
 const { width } = Dimensions.get('window');
 const CARD_WIDTH = (width - 48) / 2;
@@ -91,7 +92,8 @@ export default function BrowseUserOffersScreen() {
 
   const renderCard = useCallback(({ item: offer }: { item: UserWasteOffer }) => {
     const wt = getWasteType(offer.wasteType);
-    const hasImage = offer.images && offer.images.length > 0;
+    // First photo, or the video's first frame when there are no photos
+    const cover = offerCoverImage(offer);
 
     return (
       <TouchableOpacity
@@ -104,9 +106,9 @@ export default function BrowseUserOffersScreen() {
       >
         {/* Image area */}
         <View style={styles.imageBox}>
-          {hasImage ? (
+          {cover ? (
             <>
-              <Image source={{ uri: offer.images![0] }} style={styles.cardImage} />
+              <Image source={{ uri: cover }} style={styles.cardImage} />
               {offer.video && (
                 <View style={styles.playBadge}>
                   <Ionicons name="play-circle" size={28} color="#fff" />

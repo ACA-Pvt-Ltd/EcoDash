@@ -1,4 +1,4 @@
-import { videoThumbnail } from '@/utils/media';
+import { offerCoverImage, videoThumbnail } from '@/utils/media';
 
 describe('videoThumbnail', () => {
   const base = 'https://res.cloudinary.com/demo/video/upload';
@@ -22,5 +22,24 @@ describe('videoThumbnail', () => {
     expect(videoThumbnail('https://res.cloudinary.com/demo/image/upload/v1/pic.jpg')).toBeNull();
     expect(videoThumbnail('')).toBeNull();
     expect(videoThumbnail(undefined)).toBeNull();
+  });
+});
+
+describe('offerCoverImage', () => {
+  const photo = 'https://res.cloudinary.com/demo/image/upload/v1/ecodash/offers/images/p.jpg';
+  const video = 'https://res.cloudinary.com/demo/video/upload/v1/ecodash/offers/videos/v.mp4';
+
+  it('uses the first photo when there is one', () => {
+    expect(offerCoverImage({ images: [photo, 'other.jpg'], video })).toBe(photo);
+  });
+
+  it("uses the video's first frame when there are no photos", () => {
+    expect(offerCoverImage({ images: [], video }))
+      .toBe('https://res.cloudinary.com/demo/video/upload/so_0/v1/ecodash/offers/videos/v.jpg');
+  });
+
+  it('has nothing to show for an offer without media', () => {
+    expect(offerCoverImage({ images: [], video: null })).toBeNull();
+    expect(offerCoverImage({})).toBeNull();
   });
 });

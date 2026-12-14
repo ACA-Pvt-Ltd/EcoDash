@@ -26,6 +26,7 @@ import {
   type OfferFilterState,
   type OfferGetters,
 } from '@/utils/offerFilters';
+import { offerCoverImage } from '@/utils/media';
 
 const { width } = Dimensions.get('window');
 const CARD_WIDTH = (width - 48) / 2;
@@ -155,7 +156,8 @@ export default function VendorOffersScreen() {
 
   const renderOfferCard = useCallback(({ item: offer }: { item: CollectorOffer }) => {
     const wt = getWasteType(offer.wasteType);
-    const hasImage = offer.images && offer.images.length > 0;
+    // First photo, or the video's first frame when there are no photos
+    const cover = offerCoverImage(offer);
     return (
       <TouchableOpacity
         style={styles.card}
@@ -163,9 +165,9 @@ export default function VendorOffersScreen() {
         onPress={() => router.push({ pathname: '/(vendor-tabs)/offer-details', params: { offerId: offer._id } } as any)}
       >
         <View style={styles.imageBox}>
-          {hasImage ? (
+          {cover ? (
             <>
-              <Image source={{ uri: offer.images![0] }} style={styles.cardImage} />
+              <Image source={{ uri: cover }} style={styles.cardImage} />
               {offer.video && (
                 <View style={styles.playBadge}>
                   <Ionicons name="play-circle" size={28} color="#fff" />
