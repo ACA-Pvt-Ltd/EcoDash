@@ -236,15 +236,10 @@ export default function CreateOfferScreen() {
       const data = await response.json();
 
       if (data.success) {
+        // Go back to My Offers, which reloads and shows the new offer
         resetForm();
-        Alert.alert(
-          'Success',
-          'Your waste offer has been created successfully!',
-          [
-            { text: 'View Offers', onPress: () => router.push('/(tabs)/offers' as any) },
-            { text: 'Create Another', style: 'cancel' },
-          ]
-        );
+        router.push('/(tabs)/offers' as any);
+        Alert.alert('Offer created', 'Your waste offer has been created.');
       } else {
         Alert.alert('Error', data.message || 'Failed to create offer');
       }
