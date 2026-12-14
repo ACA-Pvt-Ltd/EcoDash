@@ -181,7 +181,11 @@ export default function VendorsScreen() {
             {sortBy === opt.value && <View style={styles.sortUnderline} />}
           </TouchableOpacity>
         ))}
-        {!userLocation && <Text style={styles.locationHint}>Enable location for distances</Text>}
+        {!userLocation && (
+          <Text style={styles.locationHint}>
+            {locationStatus === 'pending' ? 'Finding your location…' : 'Enable location for distances'}
+          </Text>
+        )}
       </View>
 
       {!userLocation && (locationStatus === 'denied' || locationStatus === 'unavailable') && (

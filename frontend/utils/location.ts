@@ -17,11 +17,24 @@ const toLatLng = (pos: Location.LocationObject): LatLng => ({
   lng: pos.coords.longitude,
 });
 
-/** Asks for permission, then the current position, falling back to the last known one. */
+/** A fix this recent is as good as a fresh one for showing distances. */
+export const RECENT_FIX_MS = 5 * 60 * 1000;
+
+/**
+ * Asks for permission, then uses a recent last known position if there is one
+ * (instant), otherwise waits for the current position (can take 10-30 s on a
+ * cold GPS), falling back to any last known one.
+ */
 export async function getUserLocation(): Promise<UserLocation> {
   const { status } = await Location.requestForegroundPermissionsAsync();
   if (status !== 'granted') return { status: 'denied' };
 
+  try {
+    const recent = await Location.getLastKnownPositionAsync({ maxAge: RECENT_FIX_MS });
+    if (recent) return { status: 'ok', coords: toLatLng(recent) };
+  } catch {
+    // ask for a fresh fix instead
+  }
   try {
     const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
     return { status: 'ok', coords: toLatLng(pos) };
