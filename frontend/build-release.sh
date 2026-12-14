@@ -6,6 +6,17 @@
 echo "🚀 Starting Performance-Optimized Android Build..."
 echo ""
 
+# Release builds are signed with the EcoDash release key, whose location and
+# passwords live in ~/.gradle/gradle.properties (never in this repo). Without
+# them Gradle would produce an unsigned APK, so stop here instead.
+GRADLE_PROPS="${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+if ! grep -q '^ECODASH_RELEASE_STORE_FILE=' "$GRADLE_PROPS" 2>/dev/null; then
+    echo "❌ Release signing key not configured."
+    echo "   Add ECODASH_RELEASE_STORE_FILE, ECODASH_RELEASE_STORE_PASSWORD,"
+    echo "   ECODASH_RELEASE_KEY_ALIAS and ECODASH_RELEASE_KEY_PASSWORD to $GRADLE_PROPS"
+    exit 1
+fi
+
 # Step 1: Clean previous builds
 echo "🧹 Cleaning previous builds..."
 rm -rf android/app/build
@@ -20,6 +31,13 @@ if [ ! -d "node_modules" ]; then
     echo "✅ Dependencies installed"
     echo ""
 fi
+
+# Step 2b: Regenerate android/ from app.json and plugins/ (android/ is not in git,
+# so native settings such as signing and permissions only apply through prebuild)
+echo "🧩 Regenerating native project..."
+npx expo prebuild --platform android --clean --no-install || { echo "❌ Prebuild failed"; exit 1; }
+echo "✅ Native project ready"
+echo ""
 
 # Step 3: Clear Metro bundler cache
 echo "🗑️  Clearing Metro cache..."
