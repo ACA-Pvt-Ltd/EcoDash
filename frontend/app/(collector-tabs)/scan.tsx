@@ -9,7 +9,6 @@ import {
   ScrollView,
   Modal,
   ActivityIndicator,
-  StatusBar,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -18,6 +17,7 @@ import api from '@/services/api';
 import { ENDPOINTS, COLORS } from '@/constants/config';
 import { useAppConfig } from '@/context/AppConfigContext';
 import { useTranslation } from '@/context/LanguageContext';
+import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
 
 export default function ScanQRScreen() {
   const { t } = useTranslation();
@@ -235,7 +235,7 @@ export default function ScanQRScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.primary} />
+      <FocusAwareStatusBar barStyle="light-content" backgroundColor={COLORS.primary} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollContent}>
         {/* Header */}
         <View style={styles.header}>

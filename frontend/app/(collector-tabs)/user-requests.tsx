@@ -8,7 +8,6 @@ import {
   RefreshControl,
   Alert,
   ActivityIndicator,
-  StatusBar,
   Modal,
   TextInput,
 } from 'react-native';
@@ -19,6 +18,7 @@ import { useAppConfig } from '@/context/AppConfigContext';
 import { useAuth } from '@/context/AuthContext';
 import { API_URL, ENDPOINTS,  COLORS } from '@/constants/config';
 import { useTranslation } from '@/context/LanguageContext';
+import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
 
 interface CollectorPurchaseRequest {
   _id: string;
@@ -412,7 +412,7 @@ export default function MyPurchaseRequestsScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.primary} />
+      <FocusAwareStatusBar barStyle="light-content" backgroundColor={COLORS.primary} />
       <View style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
