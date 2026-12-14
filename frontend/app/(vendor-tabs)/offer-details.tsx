@@ -24,6 +24,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useAppConfig } from '@/context/AppConfigContext';
 import { titleCase } from '@/utils/labels';
 import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
+import { useResetOnChange } from '@/hooks/useResetOnChange';
 import OfferVideoSlide from '@/components/OfferVideoSlide';
 
 const { width } = Dimensions.get('window');
@@ -75,6 +76,17 @@ export default function VendorOfferDetailsScreen() {
   const qtyUnit = typeof offer?.quantity === 'object' ? offer.quantity.unit : 'kg';
 
   const [refreshing, setRefreshing] = useState(false);
+
+  // Opening another offer must not show the previous one (or its purchase
+  // form) while it loads
+  useResetOnChange(offerId, () => {
+    setOffer(null);
+    setMyPurchase(null);
+    setActiveSlide(0);
+    setShowPurchaseModal(false);
+    setPricePerKg('');
+    setLoading(true);
+  });
 
   // This screen stays mounted between visits (hidden tab route), so reload
   // every time it is shown: the collector may have answered a purchase meanwhile.

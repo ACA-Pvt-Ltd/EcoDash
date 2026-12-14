@@ -21,6 +21,7 @@ import { useAuth } from '@/context/AuthContext';
 import { chatRoomId, chatRoomLabel } from '@/utils/chatRoom';
 import { goBack } from '@/utils/navigation';
 import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
+import { useResetOnChange } from '@/hooks/useResetOnChange';
 
 interface ChatMessage {
   _id: string;
@@ -49,6 +50,14 @@ export default function UserChatScreen() {
     [purchaseId, requestId]
   );
   const roomId = room?.roomId;
+
+  // Opening another chat must not show the previous conversation (or the
+  // unsent text typed there) while the new one connects
+  useResetOnChange(roomId, () => {
+    setMessages([]);
+    setInput('');
+    setConnecting(true);
+  });
 
   const userId = user?._id;
   const userRole = user?.role;

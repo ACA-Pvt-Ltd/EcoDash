@@ -21,6 +21,7 @@ import { useAppConfig } from '@/context/AppConfigContext';
 import { callPhone } from '@/utils/phone';
 import { pickupPreferenceLabel, formatDateTime } from '@/utils/labels';
 import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
+import { useResetOnChange } from '@/hooks/useResetOnChange';
 import OfferVideoSlide from '@/components/OfferVideoSlide';
 
 const { width } = Dimensions.get('window');
@@ -70,14 +71,12 @@ export default function UserOfferDetailsScreen() {
   if (offer?.video) mediaItems.push({ uri: offer.video, isVideo: true });
 
   // Opening another offer must not show the previous one while it loads
-  const [shownId, setShownId] = useState(offerId);
-  if (shownId !== offerId) {
-    setShownId(offerId);
+  useResetOnChange(offerId, () => {
     setOffer(null);
     setMyRequest(null);
     setActiveSlide(0);
     setLoading(true);
-  }
+  });
 
   // This screen stays mounted between visits (hidden tab route), so reload
   // every time it is shown: the offer or this collector's request may have changed.
