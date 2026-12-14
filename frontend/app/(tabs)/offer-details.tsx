@@ -269,9 +269,9 @@ export default function OfferDetailsScreen() {
         <View style={styles.metaCard}>
           <MetaRow label="Quantity" value={`${offer.quantity.value} ${offer.quantity.unit}`} />
           <MetaRow label="Pickup time" value={pickupPreferenceLabel(offer.pickupPreference)} />
-          <MetaRow label="Available from" value={new Date(offer.availableFrom).toLocaleDateString()} />
+          <MetaRow label="Available from" value={formatDateTime(offer.availableFrom)} />
           {offer.availableUntil && (
-            <MetaRow label="Available until" value={new Date(offer.availableUntil).toLocaleDateString()} last={!offer.location} />
+            <MetaRow label="Available until" value={formatDateTime(offer.availableUntil)} last={!offer.location} />
           )}
           <MetaRow label="Address" value={offer.location.address} />
           <MetaRow label="City" value={offer.location.city} last />
