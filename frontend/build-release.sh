@@ -67,7 +67,11 @@ echo ""
 # Step 5: Build the release APK
 echo "🔨 Building release APK..."
 echo "   - Hermes engine: ENABLED"
-echo "   - ProGuard: ENABLED"
+if grep -q '^android.enableMinifyInReleaseBuilds=true' android/gradle.properties; then
+    echo "   - R8 minify/shrink: ENABLED"
+else
+    echo "   - R8 minify/shrink: DISABLED (set it via expo-build-properties in app.json)"
+fi
 echo "   - Optimizations: ENABLED"
 echo "   - Sentry source maps: $SENTRY_STATUS"
 echo ""
