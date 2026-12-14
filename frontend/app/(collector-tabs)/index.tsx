@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   RefreshControl,
   ActivityIndicator,
-  StatusBar,
 } from 'react-native';
 import { useRouter, Redirect } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
@@ -16,6 +15,7 @@ import { ProfileAvatar } from '@/components/ProfilePhoto';
 import api from '@/services/api';
 import { ENDPOINTS, COLORS } from '@/constants/config';
 import { useTranslation } from '@/context/LanguageContext';
+import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
 
 export default function CollectorDashboard() {
   const { t } = useTranslation();
@@ -80,7 +80,7 @@ export default function CollectorDashboard() {
 
   return (
     <>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.primary} />
+      <FocusAwareStatusBar barStyle="light-content" backgroundColor={COLORS.primary} />
       <ScrollView
         style={styles.container}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}

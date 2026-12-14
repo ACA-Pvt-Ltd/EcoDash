@@ -10,7 +10,6 @@ import {
   Image,
   FlatList,
   Dimensions,
-  StatusBar,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,6 +19,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useAppConfig } from '@/context/AppConfigContext';
 import RatingModal from '@/components/RatingModal';
 import PerformanceBadge from '@/components/PerformanceBadge';
+import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
 
 const { width } = Dimensions.get('window');
 const CAROUSEL_HEIGHT = 280;
@@ -185,7 +185,7 @@ export default function OfferDetailsScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <StatusBar barStyle="dark-content" backgroundColor="#fff" />
+        <FocusAwareStatusBar barStyle="dark-content" backgroundColor="#fff" />
         <View style={styles.navBar}>
           <TouchableOpacity onPress={() => router.push('/(tabs)/offers' as any)}>
             <Ionicons name="chevron-back" size={26} color="#2C3E50" />
@@ -202,7 +202,7 @@ export default function OfferDetailsScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <StatusBar barStyle="dark-content" backgroundColor="#fff" />
+      <FocusAwareStatusBar barStyle="dark-content" backgroundColor="#fff" />
       {/* Nav bar */}
       <View style={styles.navBar}>
         <TouchableOpacity onPress={() => router.push('/(tabs)/offers' as any)}>

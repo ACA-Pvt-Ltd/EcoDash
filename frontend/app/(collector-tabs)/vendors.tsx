@@ -8,7 +8,6 @@ import {
   RefreshControl,
   ActivityIndicator,
   Alert,
-  StatusBar,
   Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,6 +17,7 @@ import * as Location from 'expo-location';
 import api from '@/services/api';
 import { ENDPOINTS, COLORS } from '@/constants/config';
 import { haversineKm, inRadiusBand } from '@/utils/distance';
+import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
 
 type RadiusFilter = 'all' | '0-50' | '50-150' | '150-250';
 type SortBy = 'nearest' | 'az' | 'rating';
@@ -113,7 +113,7 @@ export default function VendorsScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <StatusBar barStyle="light-content" backgroundColor={COLORS.primary} />
+        <FocusAwareStatusBar barStyle="light-content" backgroundColor={COLORS.primary} />
         <View style={styles.navBar}>
           <TouchableOpacity style={styles.backBtn} onPress={() => router.push('/(collector-tabs)/' as any)}>
             <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
@@ -129,7 +129,7 @@ export default function VendorsScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.primary} />
+      <FocusAwareStatusBar barStyle="light-content" backgroundColor={COLORS.primary} />
 
       {/* Header */}
       <View style={styles.navBar}>

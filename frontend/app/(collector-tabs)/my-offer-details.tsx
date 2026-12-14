@@ -20,6 +20,7 @@ import { useAppConfig } from '@/context/AppConfigContext';
 import api from '@/services/api';
 import { ENDPOINTS, COLORS, WASTE_TYPES } from '@/constants/config';
 import RatingModal from '@/components/RatingModal';
+import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
 
 const { width } = Dimensions.get('window');
 
@@ -247,6 +248,7 @@ export default function MyOfferDetailsScreen() {
   if (!offer) {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
+        <FocusAwareStatusBar barStyle="dark-content" backgroundColor="#fff" />
         <View style={styles.header}>
           <TouchableOpacity onPress={() => router.push('/(collector-tabs)/offers' as any)}>
             <Ionicons name="chevron-back" size={26} color={COLORS.primary} />
@@ -279,6 +281,7 @@ export default function MyOfferDetailsScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
+      <FocusAwareStatusBar barStyle="dark-content" backgroundColor="#fff" />
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View style={styles.header}>

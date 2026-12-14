@@ -19,6 +19,7 @@ import { db, ensureChatAccess } from '@/services/firebase';
 import { COLORS } from '@/constants/config';
 import { useAuth } from '@/context/AuthContext';
 import { chatRoomId, chatRoomLabel } from '@/utils/chatRoom';
+import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
 
 interface ChatMessage {
   _id: string;
@@ -134,6 +135,7 @@ export default function UserChatScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
+      <FocusAwareStatusBar barStyle="dark-content" backgroundColor="#fff" />
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.push('/(tabs)/offers' as any)}>
           <Ionicons name="chevron-back" size={26} color={COLORS.primary} />

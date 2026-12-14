@@ -10,7 +10,6 @@ import {
   Image,
   FlatList,
   Dimensions,
-  StatusBar,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,6 +18,7 @@ import { API_URL, ENDPOINTS,  COLORS } from '@/constants/config';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAppConfig } from '@/context/AppConfigContext';
 import { callPhone } from '@/utils/phone';
+import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
 
 const { width } = Dimensions.get('window');
 const CAROUSEL_HEIGHT = 280;
@@ -164,7 +164,7 @@ export default function UserOfferDetailsScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <StatusBar barStyle="dark-content" />
+        <FocusAwareStatusBar barStyle="dark-content" />
         <View style={styles.navBar}>
           <TouchableOpacity onPress={() => router.push('/(collector-tabs)/user-offers' as any)}>
             <Ionicons name="chevron-back" size={26} color={COLORS.primary} />
@@ -184,7 +184,7 @@ export default function UserOfferDetailsScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <StatusBar barStyle="dark-content" />
+      <FocusAwareStatusBar barStyle="dark-content" />
 
       {/* Nav bar */}
       <View style={styles.navBar}>

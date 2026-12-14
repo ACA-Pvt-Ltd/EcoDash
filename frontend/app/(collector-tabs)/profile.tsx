@@ -8,7 +8,6 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
-  StatusBar,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,6 +19,7 @@ import { useLanguagePicker, useCurrentLanguageName } from '@/components/Language
 import api from '@/services/api';
 import { ENDPOINTS, COLORS } from '@/constants/config';
 import PerformanceBadge from '@/components/PerformanceBadge';
+import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -82,7 +82,7 @@ export default function ProfileScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <StatusBar barStyle="light-content" backgroundColor={COLORS.primary} />
+        <FocusAwareStatusBar barStyle="light-content" backgroundColor={COLORS.primary} />
         <View style={styles.backButtonContainer}>
           <TouchableOpacity 
             style={styles.backButton}
@@ -103,7 +103,7 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.primary} />
+      <FocusAwareStatusBar barStyle="light-content" backgroundColor={COLORS.primary} />
       <View style={styles.backButtonContainer}>
         <TouchableOpacity 
           style={styles.backButton}

@@ -21,6 +21,7 @@ import { ENDPOINTS,  COLORS } from '@/constants/config';
 import { callPhone } from '@/utils/phone';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAppConfig } from '@/context/AppConfigContext';
+import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
 
 const { width } = Dimensions.get('window');
 const CAROUSEL_HEIGHT = 280;
@@ -186,6 +187,7 @@ export default function VendorOfferDetailsScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
+        <FocusAwareStatusBar barStyle="dark-content" backgroundColor="#fff" />
         <View style={styles.navBar}>
           <TouchableOpacity onPress={() => router.push('/(vendor-tabs)/offers' as any)}>
             <Ionicons name="chevron-back" size={26} color={COLORS.primary} />
@@ -207,6 +209,7 @@ export default function VendorOfferDetailsScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
+      <FocusAwareStatusBar barStyle="dark-content" backgroundColor="#fff" />
       {/* Nav bar */}
       <View style={styles.navBar}>
         <TouchableOpacity onPress={() => router.push('/(vendor-tabs)/offers' as any)}>
