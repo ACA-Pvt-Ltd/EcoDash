@@ -20,7 +20,7 @@ import * as ImagePicker from 'expo-image-picker';
 import api from '@/services/api';
 import { ENDPOINTS, COLORS } from '@/constants/config';
 import { useAppConfig } from '@/context/AppConfigContext';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from '@/context/LanguageContext';
 
 const { width } = Dimensions.get('window');
@@ -61,6 +61,19 @@ export default function CollectorOffersScreen() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  // Inventory's "Create Offer" opens the form for that waste type and its available stock
+  const { createType, createQty } = useLocalSearchParams<{ createType?: string; createQty?: string }>();
+  useEffect(() => {
+    if (!createType) return;
+    resetForm();
+    setSelectedWasteType(createType);
+    if (createQty && Number(createQty) > 0) setQuantity(createQty);
+    setActiveTab('offers');
+    setShowCreateModal(true);
+    router.setParams({ createType: undefined, createQty: undefined });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createType, createQty]);
 
   const fetchData = async () => {
     try {

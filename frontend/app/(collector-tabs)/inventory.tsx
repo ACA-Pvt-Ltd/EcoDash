@@ -254,7 +254,12 @@ export default function CollectorInventoryScreen() {
                 {item.status.available > 0 && (
                   <TouchableOpacity 
                     style={styles.createOfferButton}
-                    onPress={() => router.push('/(collector-tabs)/offers')}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/(collector-tabs)/offers',
+                        params: { createType: item.wasteType, createQty: String(item.status.available) },
+                      })
+                    }
                   >
                     <Text style={styles.createOfferButtonText}>Create Offer</Text>
                   </TouchableOpacity>
