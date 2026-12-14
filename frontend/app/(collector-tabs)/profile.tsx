@@ -20,6 +20,7 @@ import api from '@/services/api';
 import { ENDPOINTS, COLORS } from '@/constants/config';
 import PerformanceBadge from '@/components/PerformanceBadge';
 import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
+import { APP_VERSION, showAbout } from '@/utils/about';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -265,16 +266,6 @@ export default function ProfileScreen() {
           <Text style={styles.menuText}>{t('profile.changePassword')}</Text>
           <Text style={styles.menuArrow}>›</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.menuItem}>
-          <Text style={styles.menuIcon}>🔔</Text>
-          <Text style={styles.menuText}>{t('profile.notifications')}</Text>
-          <Text style={styles.menuArrow}>›</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.menuItem}>
-          <Text style={styles.menuIcon}>📊</Text>
-          <Text style={styles.menuText}>{t('profile.myStatistics')}</Text>
-          <Text style={styles.menuArrow}>›</Text>
-        </TouchableOpacity>
         <TouchableOpacity
           style={styles.menuItem}
           onPress={() => router.push({ pathname: '/guide', params: { replay: '1' } } as any)}
@@ -296,7 +287,7 @@ export default function ProfileScreen() {
           <Text style={styles.menuText}>{t('profile.helpSupport')}</Text>
           <Text style={styles.menuArrow}>›</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.menuItem}>
+        <TouchableOpacity style={styles.menuItem} onPress={showAbout}>
           <Text style={styles.menuIcon}>ℹ️</Text>
           <Text style={styles.menuText}>{t('profile.about')}</Text>
           <Text style={styles.menuArrow}>›</Text>
@@ -308,7 +299,7 @@ export default function ProfileScreen() {
       </TouchableOpacity>
 
       <View style={styles.footer}>
-        <Text style={styles.footerText}>EcoDash v1.0.0</Text>
+        <Text style={styles.footerText}>EcoDash v{APP_VERSION}</Text>
       </View>
     </ScrollView>
     </SafeAreaView>
