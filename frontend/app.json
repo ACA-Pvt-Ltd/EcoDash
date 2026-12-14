@@ -20,6 +20,7 @@
       "edgeToEdgeEnabled": false,
       "predictiveBackGestureEnabled": false,
       "package": "com.windsun.frontend",
+      "allowBackup": false,
       "statusBar": {
         "barStyle": "dark-content",
         "backgroundColor": "#FFFFFF",
