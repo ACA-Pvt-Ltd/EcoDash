@@ -18,7 +18,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import api from '@/services/api';
-import { ENDPOINTS, COLORS } from '@/constants/config';
+import { ENDPOINTS, COLORS, MEDIA_UPLOAD_TIMEOUT_MS } from '@/constants/config';
 import { useAppConfig } from '@/context/AppConfigContext';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from '@/context/LanguageContext';
@@ -199,6 +199,9 @@ export default function CollectorOffersScreen() {
 
       const response: any = await api.post(ENDPOINTS.COLLECTOR_CREATE_OFFER, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
+        // Photos and videos are passed on to Cloudinary before the server
+        // answers, which can take far longer than the app's usual 10 seconds.
+        timeout: MEDIA_UPLOAD_TIMEOUT_MS,
       });
 
       if (response.success) {
@@ -208,7 +211,24 @@ export default function CollectorOffersScreen() {
         fetchMyOffers();
       }
     } catch (error: any) {
-      Alert.alert('Error', error.message || 'Failed to create offer');
+      // The API client rejects with the server's { message } when the server
+      // answered, or with a plain string otherwise: Vercel's own text when it
+      // refuses the upload, or axios's message when no answer came back.
+      if (typeof error === 'string' && /too large/i.test(error)) {
+        Alert.alert(
+          'Files too large',
+          'The photos and video together must be under 4 MB. Choose a shorter video or fewer photos and try again.'
+        );
+      } else if (typeof error === 'string') {
+        // The server may still have finished, so show what it has
+        fetchMyOffers();
+        Alert.alert(
+          'Upload not confirmed',
+          'We didn\'t hear back from the server in time. Your offer may still have been created: check My Offers before trying again.'
+        );
+      } else {
+        Alert.alert('Error', error?.message || 'Failed to create offer');
+      }
     } finally {
       setCreating(false);
     }

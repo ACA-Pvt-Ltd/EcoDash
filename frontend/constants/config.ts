@@ -4,6 +4,10 @@
 // For deployed backend on Vercel, use:
 export const API_URL = 'https://eco-dash-tawny.vercel.app/api';
 
+// How long to wait for a request that uploads photos or a video (the server
+// stores them on Cloudinary before it answers)
+export const MEDIA_UPLOAD_TIMEOUT_MS = 3 * 60 * 1000;
+
 // API Endpoints
 export const ENDPOINTS = {
   // Auth
