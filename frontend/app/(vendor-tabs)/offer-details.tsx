@@ -90,9 +90,10 @@ export default function VendorOfferDetailsScreen() {
       }
 
       if (purchasesRes.success) {
+        // A cancelled or rejected purchase doesn't stop the vendor from buying again
         const existing = purchasesRes.data?.find((p: MyPurchase) => {
           const id = p.offerId || (typeof p.offer === 'string' ? p.offer : p.offer?._id);
-          return id === offerId;
+          return id === offerId && !['cancelled', 'rejected'].includes(p.status);
         });
         setMyPurchase(existing || null);
       }
