@@ -14,7 +14,7 @@ import {
   Image,
   Dimensions,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import api from '@/services/api';
@@ -42,6 +42,7 @@ interface MediaAsset {
 }
 
 export default function CollectorOffersScreen() {
+  const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const { wasteCategories, maxOfferImages } = useAppConfig();
   const [myOffers, setMyOffers] = useState<any[]>([]);
@@ -506,7 +507,12 @@ export default function CollectorOffersScreen() {
               </View>
             )}
 
-            <ScrollView keyboardShouldPersistTaps="handled" style={styles.modalForm}>
+            {/* The sheet reaches the bottom of the screen: keep Create Offer clear of the navigation bar */}
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              style={styles.modalForm}
+              contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
+            >
               <Text style={styles.label}>Waste Type *</Text>
               <View style={styles.wasteTypeGrid}>
                 {wasteCategories.map((type) => (
