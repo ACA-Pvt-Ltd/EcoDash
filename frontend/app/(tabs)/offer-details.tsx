@@ -22,6 +22,7 @@ import RatingModal from '@/components/RatingModal';
 import PerformanceBadge from '@/components/PerformanceBadge';
 import { pickupPreferenceLabel, formatDateTime } from '@/utils/labels';
 import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
+import OfferVideoSlide from '@/components/OfferVideoSlide';
 
 const { width } = Dimensions.get('window');
 const CAROUSEL_HEIGHT = 280;
@@ -257,14 +258,11 @@ export default function OfferDetailsScreen() {
                 onMomentumScrollEnd={e => {
                   setActiveSlide(Math.round(e.nativeEvent.contentOffset.x / width));
                 }}
-                renderItem={({ item }) => (
+                renderItem={({ item }) => item.isVideo ? (
+                  <OfferVideoSlide uri={item.uri} style={styles.slide} />
+                ) : (
                   <View style={styles.slide}>
                     <Image source={{ uri: item.uri }} style={styles.slideImage} />
-                    {item.isVideo && (
-                      <View style={styles.videoOverlay}>
-                        <Ionicons name="play-circle" size={56} color="rgba(255,255,255,0.9)" />
-                      </View>
-                    )}
                   </View>
                 )}
               />
@@ -469,13 +467,6 @@ const styles = StyleSheet.create({
   slide: { width, height: CAROUSEL_HEIGHT },
   slideImage: { width: '100%', height: '100%', resizeMode: 'cover' },
   carouselPlaceholder: { justifyContent: 'center', alignItems: 'center' },
-  videoOverlay: {
-    position: 'absolute',
-    top: 0, left: 0, right: 0, bottom: 0,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.2)',
-  },
   pageBadge: {
     position: 'absolute',
     bottom: 16,

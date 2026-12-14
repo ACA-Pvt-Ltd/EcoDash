@@ -23,6 +23,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useAppConfig } from '@/context/AppConfigContext';
 import { titleCase } from '@/utils/labels';
 import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
+import OfferVideoSlide from '@/components/OfferVideoSlide';
 
 const { width } = Dimensions.get('window');
 const CAROUSEL_HEIGHT = 280;
@@ -237,14 +238,11 @@ export default function VendorOfferDetailsScreen() {
                 onMomentumScrollEnd={e =>
                   setActiveSlide(Math.round(e.nativeEvent.contentOffset.x / width))
                 }
-                renderItem={({ item }) => (
+                renderItem={({ item }) => item.isVideo ? (
+                  <OfferVideoSlide uri={item.uri} style={styles.slide} iconSize={60} />
+                ) : (
                   <View style={styles.slide}>
                     <Image source={{ uri: item.uri }} style={styles.slideImage} />
-                    {item.isVideo && (
-                      <View style={styles.videoOverlay}>
-                        <Ionicons name="play-circle" size={60} color="rgba(255,255,255,0.9)" />
-                      </View>
-                    )}
                   </View>
                 )}
               />
@@ -444,7 +442,6 @@ const styles = StyleSheet.create({
   carouselWrap: { height: CAROUSEL_HEIGHT, backgroundColor: '#111', position: 'relative' },
   slide: { width, height: CAROUSEL_HEIGHT },
   slideImage: { width: '100%', height: '100%', resizeMode: 'cover' },
-  videoOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.2)', justifyContent: 'center', alignItems: 'center' },
   pageBadge: { position: 'absolute', bottom: 14, right: 14, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4 },
   pageText: { fontSize: 12, color: '#fff', fontWeight: '600' },
   priceBlock: { backgroundColor: '#fff', padding: 20, marginBottom: 8 },
