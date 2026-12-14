@@ -1189,12 +1189,17 @@ exports.completeUserWastePickup = async (req, res) => {
     offer.status = 'sold';
     await offer.save();
 
-    // Pay the user (cash earned), as one atomic increment
+    // Pay the user (cash earned), as one atomic increment. Points use the admin's
+    // per-kg rate for this waste type, like drop-offs; only kg counts towards points
+    // and recycled weight (pieces, items and bags have no weight to convert).
     const User = require('../models/User');
-    const pointsEarned = Math.floor(offer.quantity.value * 10);
+    const isKg = (offer.quantity.unit || 'kg') === 'kg';
+    const { pointsPerKg } = await getRewardRates();
+    const kg = isKg ? offer.quantity.value : 0;
+    const pointsEarned = Math.floor(kg * (pointsPerKg[offer.wasteType] || 0));
     await User.updateOne(
       { _id: offer.user },
-      { $inc: { cashEarned: finalPayment, totalWasteDisposed: offer.quantity.value, points: pointsEarned } }
+      { $inc: { cashEarned: finalPayment, totalWasteDisposed: kg, points: pointsEarned } }
     );
 
     // Update collector's inventory
@@ -1228,7 +1233,7 @@ exports.completeUserWastePickup = async (req, res) => {
     
     // Marketplace pickups are collections too — these counters previously only
     // tracked QR drop-offs, which understated collectors who buy from users.
-    collector.totalWasteCollected = (collector.totalWasteCollected || 0) + offer.quantity.value;
+    collector.totalWasteCollected = (collector.totalWasteCollected || 0) + kg;
     collector.totalTransactions = (collector.totalTransactions || 0) + 1;
 
     collector.markModified('inventory');
@@ -1245,10 +1250,10 @@ exports.completeUserWastePickup = async (req, res) => {
     res.status(200).json({
       success: true,
       data: populatedRequest,
-      message: `Waste pickup completed! User received LKR ${finalPayment} and ${Math.floor(offer.quantity.value * 10)} points.`,
+      message: `Waste pickup completed! User received LKR ${finalPayment} and ${pointsEarned} points.`,
       payment: {
         amount: finalPayment,
-        pointsEarned: Math.floor(offer.quantity.value * 10)
+        pointsEarned
       }
     });
   } catch (error) {
