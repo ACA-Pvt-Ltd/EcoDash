@@ -1,5 +1,5 @@
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { bumpVersion, versionCodeFor, buildNotes, parseArgs } = require('../../scripts/release');
+const { bumpVersion, versionCodeFor, buildNotes, parseArgs, changedFiles } = require('../../scripts/release');
 
 describe('release script helpers', () => {
   it('bumps patch by default, and minor/major on request', () => {
@@ -73,5 +73,11 @@ describe('release script helpers', () => {
     expect(() => parseArgs(['--notes-file'])).toThrow(/needs a path/);
     expect(() => parseArgs(['--notes-file', '--dry-run'])).toThrow(/needs a path/);
     expect(() => parseArgs(['patch', 'minor'])).toThrow(/Only one/);
+  });
+
+  it('reads changed paths from git status, including the first line', () => {
+    const out = ' M frontend/app.json\n M frontend/package.json\n?? frontend/scripts/new.js\n';
+    expect(changedFiles(out)).toEqual(['app.json', 'package.json', 'scripts/new.js']);
+    expect(changedFiles('')).toEqual([]);
   });
 });
