@@ -15,6 +15,7 @@ import { useAuth } from '@/context/AuthContext';
 import api from '@/services/api';
 import { ENDPOINTS, COLORS, WASTE_TYPES } from '@/constants/config';
 import { useTranslation } from '@/context/LanguageContext';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 // Memoized components to prevent unnecessary re-renders
 const StatBox = React.memo(({ icon, value, label }: { icon: string; value: number | string; label: string }) => (
@@ -114,6 +115,7 @@ export default function HomeScreen() {
   }
 
   return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.primary }} edges={['top']}>
     <ScrollView
       style={styles.container}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
@@ -187,6 +189,7 @@ export default function HomeScreen() {
         <Text style={styles.actionButtonText}>Find Collection Points</Text>
       </TouchableOpacity>
     </ScrollView>
+    </SafeAreaView>
   );
 }
 
@@ -204,7 +207,7 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: COLORS.primary,
     padding: 20,
-    paddingTop: 60,
+    paddingTop: 20,
     paddingBottom: 30,
     borderBottomLeftRadius: 30,
     borderBottomRightRadius: 30,

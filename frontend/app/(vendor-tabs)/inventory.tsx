@@ -12,6 +12,7 @@ import { COLORS, ENDPOINTS } from '@/constants/config';
 import { useAppConfig } from '@/context/AppConfigContext';
 import api from '@/services/api';
 import { useTranslation } from '@/context/LanguageContext';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function VendorInventoryScreen() {
   const { t } = useTranslation();
@@ -68,6 +69,7 @@ export default function VendorInventoryScreen() {
   }
 
   return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.primary }} edges={['top']}>
     <ScrollView
       style={styles.container}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
@@ -114,6 +116,7 @@ export default function VendorInventoryScreen() {
         )}
       </View>
     </ScrollView>
+    </SafeAreaView>
   );
 }
 
@@ -131,7 +134,7 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: COLORS.primary,
     padding: 20,
-    paddingTop: 60,
+    paddingTop: 20,
     paddingBottom: 30,
   },
   title: {

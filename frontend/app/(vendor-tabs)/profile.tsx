@@ -16,6 +16,7 @@ import { useTranslation } from '@/context/LanguageContext';
 import { useLanguagePicker, useCurrentLanguageName } from '@/components/LanguageSwitcher';
 import api from '@/services/api';
 import { ENDPOINTS, COLORS } from '@/constants/config';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { APP_VERSION, showAbout } from '@/utils/about';
 
 export default function ProfileScreen() {
@@ -83,6 +84,7 @@ export default function ProfileScreen() {
   const userRank = getUserRank();
 
   return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.primary }} edges={['top']}>
     <ScrollView style={styles.container}>
       <View style={styles.header}>
         <ProfilePhoto style={{ marginBottom: 15 }} />
@@ -216,6 +218,7 @@ export default function ProfileScreen() {
         <Text style={styles.footerText}>EcoDash v{APP_VERSION}</Text>
       </View>
     </ScrollView>
+    </SafeAreaView>
   );
 }
 
@@ -232,7 +235,7 @@ const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: COLORS.primary,
-    paddingTop: 60,
+    paddingTop: 20,
     paddingBottom: 30,
     alignItems: 'center',
   },

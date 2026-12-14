@@ -16,6 +16,7 @@ import api from '@/services/api';
 import { ENDPOINTS, COLORS } from '@/constants/config';
 import { useTranslation } from '@/context/LanguageContext';
 import FocusAwareStatusBar from '@/components/FocusAwareStatusBar';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function CollectorDashboard() {
   const { t } = useTranslation();
@@ -79,7 +80,7 @@ export default function CollectorDashboard() {
   }
 
   return (
-    <>
+    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.primary }} edges={['top']}>
       <FocusAwareStatusBar barStyle="light-content" backgroundColor={COLORS.primary} />
       <ScrollView
         style={styles.container}
@@ -207,7 +208,7 @@ export default function CollectorDashboard() {
         </TouchableOpacity>
       </View>
     </ScrollView>
-    </>
+    </SafeAreaView>
   );
 }
 
@@ -225,7 +226,7 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: COLORS.primary,
     padding: 20,
-    paddingTop: 60,
+    paddingTop: 20,
     paddingBottom: 30,
     borderBottomLeftRadius: 30,
     borderBottomRightRadius: 30,
