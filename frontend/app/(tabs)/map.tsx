@@ -8,8 +8,9 @@ import {
   ActivityIndicator,
   Alert,
   Linking,
+  AppState,
 } from 'react-native';
-import * as Location from 'expo-location';
+import { getUserLocation } from '@/utils/location';
 import api from '@/services/api';
 import { ENDPOINTS, COLORS } from '@/constants/config';
 import { haversineKm, inRadiusBand } from '@/utils/distance';
@@ -38,7 +39,7 @@ export default function MapScreen() {
   const [loading, setLoading] = useState(false);
   const [selectedType, setSelectedType] = useState<string>('all');
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
-  const [locationDenied, setLocationDenied] = useState(false);
+  const [locationStatus, setLocationStatus] = useState<'pending' | 'ok' | 'denied' | 'unavailable'>('pending');
   const [radiusFilter, setRadiusFilter] = useState<RadiusFilter>('all');
   const [sortBy, setSortBy] = useState<SortBy>('nearest');
 
@@ -53,20 +54,21 @@ export default function MapScreen() {
     { label: '🌿 Organic', value: 'Organic' },
   ];
 
-  useEffect(() => {
-    (async () => {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') { setLocationDenied(true); return; }
-      try {
-        const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-        setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        console.log("User Location:", pos);
-        setLocationDenied(false);
-      } catch {
-        setLocationDenied(true);
-      }
-    })();
+  // Location for distances. Retries when the user taps the banner or comes back to
+  // the app (for example from Settings), since a first fix often isn't ready yet.
+  const locate = useCallback(async () => {
+    const result = await getUserLocation();
+    if (result.status === 'ok') setUserLocation(result.coords);
+    setLocationStatus(result.status);
   }, []);
+
+  useEffect(() => {
+    locate();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') locate();
+    });
+    return () => sub.remove();
+  }, [locate]);
 
   const fetchCollectors = useCallback(async () => {
     setLoading(true);
@@ -149,17 +151,13 @@ export default function MapScreen() {
 
   const handleGetDirections = async (collector: any) => {
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert('Permission Denied', 'Location permission is required to get directions');
-        return;
-      }
-      const pos = await Location.getCurrentPositionAsync({});
-      const { latitude: userLat, longitude: userLng } = pos.coords;
       const lat = collector.coordinates?.[1];
       const lng = collector.coordinates?.[0];
       if (!lat || !lng) { Alert.alert('Error', 'Collector location not available'); return; }
-      const mapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${userLat},${userLng}&destination=${lat},${lng}`;
+      // Without a known start point, Google Maps starts from the phone's own location
+      const here = userLocation ? { status: 'ok' as const, coords: userLocation } : await getUserLocation();
+      const origin = here.status === 'ok' ? `&origin=${here.coords.lat},${here.coords.lng}` : '';
+      const mapsUrl = `https://www.google.com/maps/dir/?api=1${origin}&destination=${lat},${lng}`;
       if (await Linking.canOpenURL(mapsUrl)) {
         Linking.openURL(mapsUrl);
       } else {
@@ -241,10 +239,15 @@ export default function MapScreen() {
         )}
       </View>
 
-      {locationDenied && (
-        <TouchableOpacity style={styles.locationBanner} onPress={() => Linking.openSettings()}>
+      {!userLocation && (locationStatus === 'denied' || locationStatus === 'unavailable') && (
+        <TouchableOpacity
+          style={styles.locationBanner}
+          onPress={() => (locationStatus === 'denied' ? Linking.openSettings() : locate())}
+        >
           <Text style={styles.locationBannerText}>
-            📍 Location access needed for distances — tap to enable in Settings
+            {locationStatus === 'denied'
+              ? '📍 Location access needed for distances — tap to enable in Settings'
+              : "📍 Couldn't get your location — tap to try again"}
           </Text>
         </TouchableOpacity>
       )}

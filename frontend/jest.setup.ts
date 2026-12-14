@@ -77,6 +77,7 @@ jest.mock('expo-location', () => ({
   getCurrentPositionAsync: jest.fn(async () => ({
     coords: { latitude: 6.9271, longitude: 79.8612 },
   })),
+  getLastKnownPositionAsync: jest.fn(async () => null),
   geocodeAsync: jest.fn(async () => [{ latitude: 6.9271, longitude: 79.8612 }]),
   reverseGeocodeAsync: jest.fn(async () => [
     { street: 'Main St', city: 'Colombo', region: 'Western' },
