@@ -1,5 +1,5 @@
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { bumpVersion, versionCodeFor, buildNotes, parseArgs, changedFiles } = require('../../scripts/release');
+const { bumpVersion, versionCodeFor, buildNotes, parseArgs, changedFiles, releaseDate } = require('../../scripts/release');
 
 describe('release script helpers', () => {
   it('bumps patch by default, and minor/major on request', () => {
@@ -79,5 +79,12 @@ describe('release script helpers', () => {
     const out = ' M frontend/app.json\n M frontend/package.json\n?? frontend/scripts/new.js\n';
     expect(changedFiles(out)).toEqual(['app.json', 'package.json', 'scripts/new.js']);
     expect(changedFiles('')).toEqual([]);
+  });
+
+  it('dates releases in Sri Lanka time', () => {
+    // 21:50 UTC on the 14th is already 03:20 on the 15th in Colombo
+    expect(releaseDate(new Date('2026-12-14T21:50:00Z'))).toBe('2026-12-15');
+    expect(releaseDate(new Date('2026-12-14T18:29:00Z'))).toBe('2026-12-14');
+    expect(releaseDate(new Date('2026-12-14T18:30:00Z'))).toBe('2026-12-15');
   });
 });

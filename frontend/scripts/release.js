@@ -50,6 +50,11 @@ function versionCodeFor(version) {
   return major * 10000 + minor * 100 + patch;
 }
 
+/** YYYY-MM-DD in Sri Lanka time (Asia/Colombo, UTC+5:30), whatever the machine's zone */
+function releaseDate(when) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo' }).format(when);
+}
+
 function buildNotes({ version, versionCode, date, sha256, sizeMB, intro, changes }) {
   const lines = [
     `**EcoDash ${version}** · build ${versionCode} · ${date}`,
@@ -235,7 +240,7 @@ function main() {
 
   // --- GitHub release ---
   const notesPath = path.join(os.tmpdir(), `ecodash-${tag}-notes.md`);
-  const date = new Date().toISOString().slice(0, 10);
+  const date = releaseDate(new Date());
   fs.writeFileSync(notesPath, buildNotes({ version, versionCode, date, sha256, sizeMB, intro, changes }));
   const ghArgs = ['release', 'create', tag, asset, '-R', slug, '--title', `EcoDash ${version}`, '--notes-file', notesPath, '--latest'];
   try {
@@ -249,4 +254,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { bumpVersion, versionCodeFor, buildNotes, parseVersion, parseArgs, changedFiles };
+module.exports = { bumpVersion, versionCodeFor, buildNotes, parseVersion, parseArgs, changedFiles, releaseDate };
